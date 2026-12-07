@@ -22,13 +22,13 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public bool EnableTvSeriesSupport { get; set; } = true;
 
-    public int SearchTimeoutSeconds { get; set; } = 20;
+    public int SearchTimeoutSeconds { get; set; } = 15;
 
     public int ResolveTimeoutSeconds { get; set; } = 35;
 
     public int ProxyRequestTimeoutSeconds { get; set; } = 25;
 
-    public int MaxConcurrentSearches { get; set; } = 4;
+    public int MaxConcurrentSearches { get; set; } = 8;
 
     public int MaxConcurrentStreams { get; set; } = 8;
 

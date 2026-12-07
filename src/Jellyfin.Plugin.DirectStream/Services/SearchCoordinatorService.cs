@@ -36,7 +36,8 @@ public sealed class SearchCoordinatorService
         _matcher = matcher;
         _logger = logger;
         _cache = new BoundedLruCache<string, SearchResponseDto>(256, StringComparer.Ordinal, clock);
-        _bulkhead = new SemaphoreSlim(Math.Clamp(configProvider.Current.MaxConcurrentSearches, 1, 16));
+        var minParallel = Math.Max(configProvider.Current.MaxConcurrentSearches, configProvider.Current.GetEnabledSites().Count);
+        _bulkhead = new SemaphoreSlim(Math.Clamp(minParallel, 4, 16));
     }
 
     public Task<SearchResponseDto> SearchAsync(string query, CancellationToken cancellationToken) =>

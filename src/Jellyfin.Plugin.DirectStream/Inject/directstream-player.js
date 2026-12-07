@@ -14,9 +14,11 @@
     let currentMeta = null;
     let keepSessionAlive = false;
     let activeAbort = null;
+    let hideControlsTimer = null;
     let keydownHandler = null;
     let hashChangeHandler = null;
     let beforeUnloadHandler = null;
+    let fullscreenChangeHandler = null;
 
     function escapeText(value) {
         return String(value || '');
@@ -60,18 +62,139 @@
         overlayEl.querySelector('.ds-player-status').hidden = true;
     }
 
+    function scheduleHideControls() {
+        clearTimeout(hideControlsTimer);
+        if (!overlayEl) {
+            return;
+        }
+        overlayEl.classList.remove('ds-controls-hidden');
+        if (videoEl && !videoEl.paused) {
+            hideControlsTimer = setTimeout(function () {
+                if (overlayEl && videoEl && !videoEl.paused) {
+                    overlayEl.classList.add('ds-controls-hidden');
+                }
+            }, 3500);
+        }
+    }
+
+    function isDocumentFullscreen() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function updateFullscreenButtonLabel() {
+        if (!overlayEl) {
+            return;
+        }
+        const btn = overlayEl.querySelector('.ds-btn-fs');
+        if (!btn) {
+            return;
+        }
+        const active = isDocumentFullscreen() || overlayEl.classList.contains('ds-immersive-fill');
+        btn.innerHTML = active
+            ? '<span class="material-icons" aria-hidden="true">fullscreen_exit</span><span>Esci</span>'
+            : '<span class="material-icons" aria-hidden="true">fullscreen</span><span>Schermo intero</span>';
+    }
+
+    async function toggleFullscreen() {
+        if (!overlayEl) {
+            return;
+        }
+
+        if (isDocumentFullscreen()) {
+            try {
+                if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            } catch (_) {}
+            try {
+                if (screen.orientation && screen.orientation.unlock) {
+                    screen.orientation.unlock();
+                }
+            } catch (_) {}
+            overlayEl.classList.remove('ds-immersive-fill');
+            updateFullscreenButtonLabel();
+            return;
+        }
+
+        // 1. Try native fullscreen on overlay container
+        let entered = false;
+        try {
+            if (overlayEl.requestFullscreen) {
+                await overlayEl.requestFullscreen({ navigationUI: 'hide' });
+                entered = true;
+            } else if (overlayEl.webkitRequestFullscreen) {
+                overlayEl.webkitRequestFullscreen();
+                entered = true;
+            }
+        } catch (_) {
+            entered = false;
+        }
+
+        // 2. Try native fullscreen directly on <video> (required by many Android WebViews & iOS Safari)
+        if (!entered && videoEl) {
+            try {
+                if (videoEl.requestFullscreen) {
+                    await videoEl.requestFullscreen();
+                    entered = true;
+                } else if (videoEl.webkitEnterFullscreen) {
+                    videoEl.webkitEnterFullscreen();
+                    entered = true;
+                } else if (videoEl.webkitRequestFullscreen) {
+                    videoEl.webkitRequestFullscreen();
+                    entered = true;
+                }
+            } catch (_) {
+                entered = false;
+            }
+        }
+
+        // Try landscape lock on mobile once fullscreen is requested
+        try {
+            if (screen.orientation && screen.orientation.lock) {
+                await screen.orientation.lock('landscape');
+            }
+        } catch (_) {}
+
+        // 3. Fallback: immersive fill-screen theater mode (always works in Android WebViews!)
+        if (!entered) {
+            overlayEl.classList.toggle('ds-immersive-fill');
+            if (overlayEl.classList.contains('ds-immersive-fill')) {
+                overlayEl.classList.add('ds-controls-hidden');
+            }
+        }
+
+        updateFullscreenButtonLabel();
+    }
+
     function teardown(preserveRemoteSession) {
+        clearTimeout(hideControlsTimer);
         if (activeAbort) {
             activeAbort.abort();
             activeAbort = null;
         }
 
+        if (isDocumentFullscreen()) {
+            try {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(function () {});
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            } catch (_) {}
+        }
+
+        try {
+            if (screen.orientation && screen.orientation.unlock) {
+                screen.orientation.unlock();
+            }
+        } catch (_) {}
+
         if (hlsInstance) {
             try {
                 hlsInstance.destroy();
-            } catch (_) {
-                // Ignore destroy errors
-            }
+            } catch (_) {}
             hlsInstance = null;
         }
 
@@ -80,9 +203,7 @@
                 videoEl.pause();
                 videoEl.removeAttribute('src');
                 videoEl.load();
-            } catch (_) {
-                // Ignore media reset errors
-            }
+            } catch (_) {}
             videoEl = null;
         }
 
@@ -110,6 +231,11 @@
             global.removeEventListener('beforeunload', beforeUnloadHandler);
             beforeUnloadHandler = null;
         }
+        if (fullscreenChangeHandler) {
+            document.removeEventListener('fullscreenchange', fullscreenChangeHandler);
+            document.removeEventListener('webkitfullscreenchange', fullscreenChangeHandler);
+            fullscreenChangeHandler = null;
+        }
 
         if (overlayEl && overlayEl.parentNode) {
             overlayEl.parentNode.removeChild(overlayEl);
@@ -118,7 +244,7 @@
     }
 
     function createOverlay(title, subtitle) {
-        teardown();
+        teardown(false);
 
         overlayEl = document.createElement('div');
         overlayEl.className = 'ds-player-overlay';
@@ -127,17 +253,25 @@
 
         overlayEl.innerHTML =
             '<div class="ds-player-topbar">' +
-                '<div class="ds-player-title-wrap">' +
-                    '<div class="ds-player-title"></div>' +
-                    '<div class="ds-player-subtitle"></div>' +
+                '<div class="ds-player-header-row">' +
+                    '<div class="ds-player-title-wrap">' +
+                        '<div class="ds-player-title"></div>' +
+                        '<div class="ds-player-subtitle"></div>' +
+                    '</div>' +
+                    '<button type="button" class="ds-player-btn ds-player-btn-close ds-btn-close" title="Chiudi (Esc)">' +
+                        '<span class="material-icons" aria-hidden="true">close</span><span>Chiudi</span>' +
+                    '</button>' +
                 '</div>' +
-                '<div class="ds-player-controls-top">' +
+                '<div class="ds-player-controls-bar">' +
                     '<select class="ds-player-select ds-select-quality" title="Qualità" hidden></select>' +
                     '<select class="ds-player-select ds-select-audio" title="Audio" hidden></select>' +
                     '<select class="ds-player-select ds-select-sub" title="Sottotitoli" hidden></select>' +
-                    '<button type="button" class="ds-player-btn ds-btn-cast" title="Trasmetti su TV / Dispositivi esterni"><span class="material-icons" aria-hidden="true" style="font-size:18px;">cast</span><span>Trasmetti</span></button>' +
-                    '<button type="button" class="ds-player-btn ds-btn-fs" title="Schermo intero">Fullscreen</button>' +
-                    '<button type="button" class="ds-player-btn ds-player-btn-close ds-btn-close" title="Chiudi (Esc)">Chiudi</button>' +
+                    '<button type="button" class="ds-player-btn ds-btn-cast" title="Trasmetti su TV / Dispositivi">' +
+                        '<span class="material-icons" aria-hidden="true">cast</span><span>Trasmetti</span>' +
+                    '</button>' +
+                    '<button type="button" class="ds-player-btn ds-btn-fs" title="Schermo intero">' +
+                        '<span class="material-icons" aria-hidden="true">fullscreen</span><span>Schermo intero</span>' +
+                    '</button>' +
                 '</div>' +
             '</div>' +
             '<div class="ds-player-stage">' +
@@ -153,6 +287,7 @@
         videoEl = overlayEl.querySelector('.ds-player-video');
 
         overlayEl.querySelector('.ds-btn-close').addEventListener('click', function () { teardown(false); });
+        overlayEl.querySelector('.ds-btn-fs').addEventListener('click', toggleFullscreen);
         overlayEl.querySelector('.ds-btn-cast').addEventListener('click', function () {
             if (!currentSessionId || !currentStreamUrl || !ns.cast) {
                 return;
@@ -168,11 +303,15 @@
                 }
             });
         });
-        overlayEl.querySelector('.ds-btn-fs').addEventListener('click', function () {
-            if (!document.fullscreenElement && overlayEl && overlayEl.requestFullscreen) {
-                overlayEl.requestFullscreen().catch(function () {});
-            } else if (document.fullscreenElement && document.exitFullscreen) {
-                document.exitFullscreen().catch(function () {});
+
+        // Show topbar on interaction and auto-hide cleanly during playback
+        overlayEl.addEventListener('mousemove', scheduleHideControls);
+        overlayEl.addEventListener('touchstart', scheduleHideControls, { passive: true });
+        videoEl.addEventListener('play', scheduleHideControls);
+        videoEl.addEventListener('pause', function () {
+            clearTimeout(hideControlsTimer);
+            if (overlayEl) {
+                overlayEl.classList.remove('ds-controls-hidden');
             }
         });
 
@@ -180,9 +319,13 @@
             if (!overlayEl) {
                 return;
             }
+            scheduleHideControls();
             if (e.key === 'Escape') {
                 e.preventDefault();
-                teardown();
+                teardown(false);
+            } else if (e.key === 'f' || e.key === 'F') {
+                e.preventDefault();
+                toggleFullscreen();
             } else if (e.key === ' ' && videoEl && document.activeElement !== videoEl) {
                 e.preventDefault();
                 if (videoEl.paused) {
@@ -198,18 +341,22 @@
         };
 
         hashChangeHandler = function () {
-            teardown();
+            teardown(false);
         };
 
         beforeUnloadHandler = function () {
-            if (currentSessionId) {
+            if (currentSessionId && !keepSessionAlive) {
                 ns.api.closeSession(currentSessionId);
             }
         };
 
+        fullscreenChangeHandler = updateFullscreenButtonLabel;
+
         document.addEventListener('keydown', keydownHandler, true);
         global.addEventListener('hashchange', hashChangeHandler);
         global.addEventListener('beforeunload', beforeUnloadHandler);
+        document.addEventListener('fullscreenchange', fullscreenChangeHandler);
+        document.addEventListener('webkitfullscreenchange', fullscreenChangeHandler);
         document.body.appendChild(overlayEl);
     }
 

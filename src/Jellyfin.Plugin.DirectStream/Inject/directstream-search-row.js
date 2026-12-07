@@ -14,8 +14,10 @@
     let debounceTimer = null;
     let observerThrottleTimer = null;
     let activeAbort = null;
-    let pendingQuery = '';
-    let lastQuery = '';
+    let activeSearchId = 0;
+    let pendingQueryNorm = '';
+    let lastQueryNorm = '';
+    let lastQueryDisplay = '';
     let lastState = null; // { status: 'loading'|'ready'|'empty'|'error', items: [], note: '' }
 
     function isVisible(el) {
@@ -50,7 +52,7 @@
                 return candidates[i];
             }
         }
-        return null;
+        return candidates[candidates.length - 1] || null;
     }
 
     function readActiveQuery(input) {
@@ -83,6 +85,11 @@
     }
 
     function insertSearchSection(searchPage, section) {
+        const seerrSection = searchPage.querySelector('.seerrfin-search-section');
+        if (seerrSection && seerrSection.parentNode) {
+            seerrSection.parentNode.insertBefore(section, seerrSection.nextSibling);
+            return true;
+        }
         const container = findResultsContainer(searchPage);
         if (container) {
             container.appendChild(section);
@@ -91,11 +98,6 @@
         const noResults = searchPage.querySelector('.noItemsMessage');
         if (noResults && noResults.parentNode) {
             noResults.parentNode.insertBefore(section, noResults.nextSibling);
-            return true;
-        }
-        const seerrSection = searchPage.querySelector('.seerrfin-search-section');
-        if (seerrSection && seerrSection.parentNode) {
-            seerrSection.parentNode.insertBefore(section, seerrSection.nextSibling);
             return true;
         }
         searchPage.appendChild(section);
@@ -163,7 +165,7 @@
         return card;
     }
 
-    function renderCurrentState(searchPage, query) {
+    function renderCurrentState(searchPage, queryNorm, queryDisplay) {
         if (!searchPage || !lastState) {
             return;
         }
@@ -171,23 +173,25 @@
 
         const section = document.createElement('div');
         section.className = 'verticalSection ds-search-section';
-        section.setAttribute('data-ds-query', query);
+        section.setAttribute('data-ds-query', queryNorm);
 
         const titleBar = document.createElement('div');
         titleBar.className = 'sectionTitleContainer sectionTitleContainer-cards padded-left ds-search-header-row';
 
         const heading = document.createElement('h2');
         heading.className = 'sectionTitle sectionTitle-cards';
-        heading.textContent = lastState.status === 'loading' ? 'Streaming (ricerca su VibraVid...)' : 'Streaming';
+        heading.textContent = lastState.status === 'loading'
+            ? 'Streaming (ricerca...)'
+            : ('Streaming' + (lastState.items && lastState.items.length ? (' (' + lastState.items.length + ')') : ''));
         titleBar.appendChild(heading);
 
-        if (ns.hub) {
+        if (ns.hub && lastState.status === 'ready' && lastState.items.length > 0) {
             const openBtn = document.createElement('button');
             openBtn.type = 'button';
             openBtn.className = 'ds-search-open-hub';
-            openBtn.textContent = 'Apri sezione Streaming →';
+            openBtn.textContent = 'Vedi tutto →';
             openBtn.addEventListener('click', function () {
-                ns.hub.open(query);
+                ns.hub.open(queryDisplay);
             });
             titleBar.appendChild(openBtn);
         }
@@ -211,43 +215,55 @@
         insertSearchSection(searchPage, section);
     }
 
-    async function executeSearch(query) {
+    async function executeSearch(queryDisplay) {
         const searchPage = findSearchPage();
         if (!searchPage || !enabled) {
             return;
         }
 
+        const queryNorm = queryDisplay.toLowerCase();
+        const mySearchId = ++activeSearchId;
+
         if (activeAbort) {
             activeAbort.abort();
         }
         activeAbort = new AbortController();
-        lastQuery = query;
-        pendingQuery = '';
+        lastQueryNorm = queryNorm;
+        lastQueryDisplay = queryDisplay;
+        pendingQueryNorm = '';
         lastState = { status: 'loading', items: [], note: '' };
-        renderCurrentState(searchPage, query);
+        renderCurrentState(searchPage, queryNorm, queryDisplay);
 
         try {
-            const data = await ns.api.search(query, activeAbort.signal);
+            const data = await ns.api.search(queryDisplay, activeAbort.signal);
+            // Only discard if a newer search started or user navigated away from search page
+            if (mySearchId !== activeSearchId) {
+                return;
+            }
             const currentPage = findSearchPage();
-            const currentInput = findSearchInput(currentPage);
-            if (!currentPage || readActiveQuery(currentInput) !== query) {
+            if (!currentPage) {
                 return;
             }
 
-            const items = (data && data.items) || [];
+            const items = (data && (data.items || data.Items)) || [];
+            const warnings = (data && (data.warnings || data.Warnings)) || [];
+
             if (!items.length) {
-                const warn = data && data.warnings && data.warnings.length ? (' (' + data.warnings[0] + ')') : '';
+                const warn = warnings.length ? (' (' + warnings[0] + ')') : '';
                 lastState = {
                     status: 'empty',
                     items: [],
-                    note: 'Nessun risultato trovato sui servizi VibraVid per "' + query + '"' + warn
+                    note: 'Nessun risultato su VibraVid per "' + queryDisplay + '"' + warn
                 };
             } else {
                 lastState = { status: 'ready', items: items, note: '' };
             }
-            renderCurrentState(currentPage, query);
+            renderCurrentState(currentPage, queryNorm, queryDisplay);
         } catch (err) {
             if (err && err.name === 'AbortError') {
+                return;
+            }
+            if (mySearchId !== activeSearchId) {
                 return;
             }
             const currentPage = findSearchPage();
@@ -256,46 +272,53 @@
                 items: [],
                 note: 'Errore VibraVid: ' + ((err && err.message) || 'servizio non raggiungibile')
             };
-            renderCurrentState(currentPage, query);
+            renderCurrentState(currentPage, queryNorm, queryDisplay);
         }
     }
 
-    function scheduleForQuery(query, fromUserInput) {
+    function scheduleForQuery(queryDisplay, fromUserInput) {
         const searchPage = findSearchPage();
         if (!searchPage) {
             return;
         }
 
-        if (query.length < MIN_QUERY_LEN) {
-            pendingQuery = '';
-            lastQuery = '';
-            lastState = null;
-            clearTimeout(debounceTimer);
-            if (activeAbort) {
-                activeAbort.abort();
+        const queryNorm = queryDisplay.toLowerCase();
+
+        if (queryDisplay.length < MIN_QUERY_LEN) {
+            if (fromUserInput) {
+                activeSearchId++;
+                pendingQueryNorm = '';
+                lastQueryNorm = '';
+                lastQueryDisplay = '';
+                lastState = null;
+                clearTimeout(debounceTimer);
+                if (activeAbort) {
+                    activeAbort.abort();
+                }
+                removeRow(searchPage);
+            } else if (lastQueryNorm && lastState && !searchPage.querySelector('.ds-search-section')) {
+                // Keep already-resolved results mounted even if search input is hidden/scrolled on mobile
+                renderCurrentState(searchPage, lastQueryNorm, lastQueryDisplay);
             }
-            removeRow(searchPage);
             return;
         }
 
-        // Restore cached section immediately if Jellyfin/SeerrFin re-rendered DOM
-        if (query === lastQuery && lastState) {
+        if (queryNorm === lastQueryNorm && lastState) {
             const existing = searchPage.querySelector('.ds-search-section');
-            if (!existing || existing.getAttribute('data-ds-query') !== query) {
-                renderCurrentState(searchPage, query);
+            if (!existing || existing.getAttribute('data-ds-query') !== queryNorm) {
+                renderCurrentState(searchPage, queryNorm, lastQueryDisplay || queryDisplay);
             }
             return;
         }
 
-        // CRITICAL: Never reset debounceTimer from MutationObserver if the exact same query is already scheduled!
-        if (!fromUserInput && query === pendingQuery) {
+        if (!fromUserInput && queryNorm === pendingQueryNorm) {
             return;
         }
 
-        pendingQuery = query;
+        pendingQueryNorm = queryNorm;
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(function () {
-            executeSearch(query);
+            executeSearch(queryDisplay);
         }, DEBOUNCE_MS);
     }
 
@@ -352,6 +375,7 @@
 
         stop: function () {
             enabled = false;
+            activeSearchId++;
             clearTimeout(debounceTimer);
             clearTimeout(observerThrottleTimer);
             observerThrottleTimer = null;
