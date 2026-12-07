@@ -18,17 +18,20 @@ public sealed class DiscoveryController : ControllerBase
 {
     private readonly IConfigurationProvider _configProvider;
     private readonly SearchCoordinatorService _searchCoordinator;
+    private readonly SeasonsCacheService _seasonsCache;
     private readonly IStreamProvider _provider;
     private readonly ILogger<DiscoveryController> _logger;
 
     public DiscoveryController(
         IConfigurationProvider configProvider,
         SearchCoordinatorService searchCoordinator,
+        SeasonsCacheService seasonsCache,
         IStreamProvider provider,
         ILogger<DiscoveryController> logger)
     {
         _configProvider = configProvider;
         _searchCoordinator = searchCoordinator;
+        _seasonsCache = seasonsCache;
         _provider = provider;
         _logger = logger;
     }
@@ -97,7 +100,7 @@ public sealed class DiscoveryController : ControllerBase
 
         try
         {
-            var seasons = await _provider.GetSeasonsAsync(request.Site.Trim(), request.Payload, cancellationToken)
+            var seasons = await _seasonsCache.GetSeasonsAsync(request.Site.Trim(), request.Payload, cancellationToken)
                 .ConfigureAwait(false);
             return Ok(new SeasonsResponseDto
             {

@@ -3,6 +3,7 @@ using Jellyfin.Plugin.DirectStream.Models;
 using Jellyfin.Plugin.DirectStream.Streaming;
 using MediaBrowser.Controller.Channels;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
 using MediaBrowser.Model.Channels;
 using MediaBrowser.Model.Session;
@@ -20,6 +21,7 @@ public sealed class RemoteCastService
 
     private readonly ISessionManager _sessionManager;
     private readonly IChannelManager _channelManager;
+    private readonly IUserManager _userManager;
     private readonly IConfigurationProvider _configProvider;
     private readonly HmacUrlSigner _signer;
     private readonly ILogger<RemoteCastService> _logger;
@@ -27,12 +29,14 @@ public sealed class RemoteCastService
     public RemoteCastService(
         ISessionManager sessionManager,
         IChannelManager channelManager,
+        IUserManager userManager,
         IConfigurationProvider configProvider,
         HmacUrlSigner signer,
         ILogger<RemoteCastService> logger)
     {
         _sessionManager = sessionManager;
         _channelManager = channelManager;
+        _userManager = userManager;
         _configProvider = configProvider;
         _signer = signer;
         _logger = logger;
@@ -92,7 +96,7 @@ public sealed class RemoteCastService
             return new CastPlayResponseDto
             {
                 Success = false,
-                Message = "Canale virtuale DirectStream non ancora inizializzato in Jellyfin. Riavvia Jellyfin una volta dopo l'aggiornamento."
+                Message = "Canale virtuale DirectStream non trovato in Jellyfin. Esegui 'Aggiorna canali' nelle Attività Pianificate o riavvia Jellyfin."
             };
         }
 
@@ -146,11 +150,14 @@ public sealed class RemoteCastService
 
     private async Task<BaseItem?> ResolveActiveChannelItemAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var channels = await _channelManager.GetChannelsInternalAsync(
-            new ChannelQuery { UserId = userId }).ConfigureAwait(false);
+        var user = userId != Guid.Empty ? _userManager.GetUserById(userId) : null;
+        var dsChannel = await FindDirectStreamChannelAsync(userId).ConfigureAwait(false);
 
-        var dsChannel = channels.Items.FirstOrDefault(
-            c => string.Equals(c.Name, DirectStreamChannel.ChannelName, StringComparison.OrdinalIgnoreCase));
+        if (dsChannel is null)
+        {
+            await TryRefreshChannelsOnDemandAsync(cancellationToken).ConfigureAwait(false);
+            dsChannel = await FindDirectStreamChannelAsync(userId).ConfigureAwait(false);
+        }
 
         if (dsChannel is null)
         {
@@ -158,7 +165,7 @@ public sealed class RemoteCastService
         }
 
         var itemsResult = await _channelManager.GetChannelItemsInternal(
-            new InternalItemsQuery
+            new InternalItemsQuery(user)
             {
                 ChannelIds = [dsChannel.Id],
                 Limit = 5
@@ -167,5 +174,30 @@ public sealed class RemoteCastService
             cancellationToken).ConfigureAwait(false);
 
         return itemsResult.Items.FirstOrDefault();
+    }
+
+    private async Task<Channel?> FindDirectStreamChannelAsync(Guid userId)
+    {
+        var channels = await _channelManager.GetChannelsInternalAsync(
+            new ChannelQuery { UserId = userId }).ConfigureAwait(false);
+
+        return channels.Items.FirstOrDefault(
+            c => string.Equals(c.Name, DirectStreamChannel.ChannelName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task TryRefreshChannelsOnDemandAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var refreshMethod = _channelManager.GetType().GetMethod("RefreshChannels");
+            if (refreshMethod?.Invoke(_channelManager, [new Progress<double>(), cancellationToken]) is Task task)
+            {
+                await task.ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "DirectStream: on-demand RefreshChannels attempt failed.");
+        }
     }
 }

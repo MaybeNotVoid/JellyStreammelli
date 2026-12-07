@@ -126,7 +126,9 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
 
     public Task<IReadOnlyList<SeasonItemDto>> GetSeasonsAsync(string site, JsonElement payload, CancellationToken cancellationToken)
     {
-        var timeout = _configProvider.Current.SearchTimeoutSeconds;
+        // Long-running TV series (e.g., 25+ seasons) can take 30-75s on upstream scrapers.
+        // Do not trip the global circuit breaker on slow season scrapes.
+        var timeout = Math.Clamp(Math.Max(90, _configProvider.Current.ResolveTimeoutSeconds * 2), 60, 150);
         return ExecuteProtectedAsync(timeout, async ct =>
         {
             var body = new { site, payload };
@@ -163,7 +165,7 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
             }
 
             return (IReadOnlyList<SeasonItemDto>)seasons;
-        }, cancellationToken);
+        }, cancellationToken, affectCircuitBreaker: false);
     }
 
     public Task<ResolvedStreamResult> ResolveAsync(
@@ -267,9 +269,10 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
     private async Task<T> ExecuteProtectedAsync<T>(
         int timeoutSeconds,
         Func<CancellationToken, Task<T>> operation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool affectCircuitBreaker = true)
     {
-        if (!_circuitBreaker.TryAcquireExecution(out var reason))
+        if (affectCircuitBreaker && !_circuitBreaker.TryAcquireExecution(out var reason))
         {
             throw new ProviderException(reason ?? "VibraVid service temporarily unavailable.", 503, "circuit_open");
         }
@@ -278,30 +281,45 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
         try
         {
             var result = await operation(timeoutCts.Token).ConfigureAwait(false);
-            _circuitBreaker.RecordSuccess();
+            if (affectCircuitBreaker)
+            {
+                _circuitBreaker.RecordSuccess();
+            }
+
             return result;
         }
         catch (ProviderException ex)
         {
-            if (ex.StatusCode >= 500)
+            if (affectCircuitBreaker)
             {
-                _circuitBreaker.RecordFailure();
-            }
-            else
-            {
-                _circuitBreaker.RecordSuccess();
+                if (ex.StatusCode >= 500)
+                {
+                    _circuitBreaker.RecordFailure();
+                }
+                else
+                {
+                    _circuitBreaker.RecordSuccess();
+                }
             }
 
             throw;
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            _circuitBreaker.RecordFailure();
+            if (affectCircuitBreaker)
+            {
+                _circuitBreaker.RecordFailure();
+            }
+
             throw new ProviderException($"VibraVid request timed out after {timeoutSeconds}s.", 504, "provider_timeout", ex);
         }
         catch (HttpRequestException ex)
         {
-            _circuitBreaker.RecordFailure();
+            if (affectCircuitBreaker)
+            {
+                _circuitBreaker.RecordFailure();
+            }
+
             throw new ProviderException($"Cannot reach VibraVid at {_configProvider.Current.VibraVidBaseUrl}: {ex.Message}", 502, "provider_unreachable", ex);
         }
     }
@@ -528,7 +546,7 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
     private static CancellationTokenSource CreateTimeoutCts(int timeoutSeconds, CancellationToken outer)
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(outer);
-        cts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 2, 120)));
+        cts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 2, 180)));
         return cts;
     }
 

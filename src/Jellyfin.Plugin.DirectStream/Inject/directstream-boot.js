@@ -6,7 +6,7 @@
         return;
     }
     ns.booted = true;
-    ns.version = '1.3.0.0';
+    ns.version = '1.3.1.0';
 
     let started = false;
     let inFlight = false;

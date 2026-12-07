@@ -1,9 +1,11 @@
 using System.Net;
+using Jellyfin.Plugin.DirectStream.Channels;
 using Jellyfin.Plugin.DirectStream.Providers;
 using Jellyfin.Plugin.DirectStream.Resilience;
 using Jellyfin.Plugin.DirectStream.Services;
 using Jellyfin.Plugin.DirectStream.Streaming;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Channels;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -44,11 +46,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IStreamProvider, VibraVidRemoteProvider>();
         serviceCollection.AddSingleton<MediaMatcherService>();
         serviceCollection.AddSingleton<SearchCoordinatorService>();
+        serviceCollection.AddSingleton<SeasonsCacheService>();
 
         serviceCollection.AddSingleton<HmacUrlSigner>();
         serviceCollection.AddSingleton<HlsManifestRewriter>();
         serviceCollection.AddSingleton<StreamSessionStore>();
         serviceCollection.AddSingleton<UpstreamProxyService>();
+        serviceCollection.AddSingleton<IChannel, DirectStreamChannel>();
         serviceCollection.AddSingleton<RemoteCastService>();
         serviceCollection.AddHostedService<SessionCleanupHostedService>();
     }

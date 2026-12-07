@@ -69,8 +69,8 @@
                 if (ajaxErr && typeof ajaxErr.json === 'function') {
                     try {
                         const parsed = await ajaxErr.json();
-                        if (parsed && parsed.error) {
-                            msg = parsed.error;
+                        if (parsed && (parsed.error || parsed.message || parsed.Message)) {
+                            msg = parsed.error || parsed.message || parsed.Message;
                         }
                     } catch (_) {}
                 } else if (ajaxErr && ajaxErr.message) {
@@ -104,7 +104,7 @@
         }
 
         if (!resp.ok) {
-            const err = new Error((data && data.error) || ('HTTP ' + resp.status));
+            const err = new Error((data && (data.error || data.message || data.Message)) || ('HTTP ' + resp.status));
             err.status = resp.status;
             err.code = data && data.code;
             throw err;

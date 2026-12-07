@@ -64,7 +64,7 @@
                     '<button type="button" class="ds-ep-close" aria-label="Chiudi">&times;</button>' +
                 '</div>' +
                 '<div class="ds-ep-seasons"></div>' +
-                '<div class="ds-ep-list"><div class="ds-ep-empty">Caricamento stagioni...</div></div>' +
+                '<div class="ds-ep-list"><div class="ds-ep-empty">Caricamento stagioni (le serie lunghe possono richiedere 20–40s la prima volta)...</div></div>' +
             '</div>';
 
         modalEl.querySelector('.ds-ep-title').textContent = (item.title || 'Serie TV') + ' (' + item.site + ')';
