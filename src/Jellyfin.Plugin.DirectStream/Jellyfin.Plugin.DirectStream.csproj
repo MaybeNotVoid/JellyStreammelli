@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <JellyfinVersion>12.4.0</JellyfinVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>1.0.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <RootNamespace>Jellyfin.Plugin.DirectStream</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Common" Version="$(JellyfinVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="$(JellyfinVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Data" Version="$(JellyfinVersion)" ExcludeAssets="runtime" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Configuration\config.html" />
+    <EmbeddedResource Include="Configuration\config.js" />
+    <EmbeddedResource Include="Inject\vendor\hls.min.js" />
+    <EmbeddedResource Include="Inject\directstream-api.js" />
+    <EmbeddedResource Include="Inject\directstream-player.css" />
+    <EmbeddedResource Include="Inject\directstream-player.js" />
+    <EmbeddedResource Include="Inject\directstream-episode-picker.css" />
+    <EmbeddedResource Include="Inject\directstream-episode-picker.js" />
+    <EmbeddedResource Include="Inject\directstream-search.css" />
+    <EmbeddedResource Include="Inject\directstream-search-row.js" />
+    <EmbeddedResource Include="Inject\directstream-seerrfin-bridge.js" />
+    <EmbeddedResource Include="Inject\directstream-boot.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\meta.json" Link="meta.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

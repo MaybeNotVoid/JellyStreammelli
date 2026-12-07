@@ -1,0 +1,121 @@
+.ds-search-section {
+    margin-bottom: 1.5em;
+}
+
+.ds-search-cards {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 6px 3.3% 14px;
+    scrollbar-width: thin;
+}
+
+.ds-card {
+    flex: 0 0 156px;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: transform 0.16s ease;
+    position: relative;
+}
+
+.ds-card:hover {
+    transform: translateY(-3px);
+}
+
+.ds-card-poster {
+    position: relative;
+    width: 156px;
+    height: 234px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: linear-gradient(145deg, #222631, #151821);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ds-card-poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.ds-card-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(0, 164, 220, 0.92);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.ds-card-play-badge {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.ds-card:hover .ds-card-play-badge {
+    opacity: 1;
+}
+
+.ds-card-play-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(0, 164, 220, 0.95);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ds-card-title {
+    margin-top: 7px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ds-card-meta {
+    font-size: 0.78rem;
+    opacity: 0.72;
+}
+
+.ds-seerrfin-play-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 18px;
+    height: 42px;
+    border-radius: 8px;
+    border: none;
+    background: #00a4dc;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.ds-seerrfin-play-btn:hover:not(:disabled) {
+    background: #00b8f4;
+}
+
+.ds-seerrfin-play-btn:disabled {
+    opacity: 0.65;
+    cursor: default;
+}

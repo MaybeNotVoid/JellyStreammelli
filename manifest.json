@@ -1,0 +1,22 @@
+[
+  {
+    "guid": "d3f1a8c4-5e2b-4a91-9c7e-2b8a4f6d1e90",
+    "name": "DirectStream",
+    "description": "Stream movies and TV series directly inside Jellyfin Web via VibraVid Remote API, with both a dedicated Streaming search row and SeerrFin modal integration.",
+    "overview": "Direct streaming bridge for Jellyfin 12 powered by VibraVid Remote API (StreamingCommunity, AnimeUnity, AnimeWorld, RaiPlay, La7, PlutoTV and more).",
+    "owner": "MaybeNotVoid",
+    "category": "General",
+    "repositoryUrl": "https://github.com/MaybeNotVoid/JellyStreammelli",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Initial release for Jellyfin 12.4: modular VibraVid Remote API integration, HLS/MP4 constant-memory reverse proxy with HMAC anti-SSRF signing, dedicated Streaming search row, SeerrFin modal Play button, and TV series season/episode picker.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/MaybeNotVoid/JellyStreammelli/releases/download/v1.0.0.0/Jellyfin.Plugin.DirectStream_1.0.0.0.zip",
+        "checksum": "2D7598C190DDAEEBE3D1626C0B953ECA",
+        "timestamp": "2026-12-07T22:15:00.0000000Z",
+        "dependencies": []
+      }
+    ]
+  }
+]

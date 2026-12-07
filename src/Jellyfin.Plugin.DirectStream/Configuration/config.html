@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8" />
+    <title>DirectStream</title>
+</head>
+<body>
+<div id="DirectStreamConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-controller="__plugin/DirectStreamConfigJs">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="DirectStreamConfigForm">
+                <div class="sectionTitleContainer flex align-items-center">
+                    <h2 class="sectionTitle">DirectStream (VibraVid + SeerrFin)</h2>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Connessione VibraVid Remote API</h3>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsVibraVidBaseUrl">URL Base VibraVid Remote</label>
+                        <input id="dsVibraVidBaseUrl" type="text" is="emby-input" placeholder="http://127.0.0.1:8786" />
+                        <div class="fieldDescription">Indirizzo raggiungibile dal server Jellyfin dove gira <code>remote_serve</code> di VibraVid.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsVibraVidApiKey">API Key (X-VibraVid-Key)</label>
+                        <input id="dsVibraVidApiKey" type="password" is="emby-input" placeholder="Chiave definita in Conf/remote.json" />
+                        <div class="fieldDescription">Lascia vuoto solo se VibraVid gira su loopback con <code>--no-key</code>.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsEnabledSitesCsv">Servizi Abilitati (separati da virgola)</label>
+                        <input id="dsEnabledSitesCsv" type="text" is="emby-input" placeholder="streamingcommunity" />
+                        <div class="fieldDescription">Esempio: <code>streamingcommunity,animeunity,guardoseries</code>. I servizi DRM sono filtrati automaticamente.</div>
+                    </div>
+
+                    <div style="margin: 12px 0 18px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                        <button id="dsTestConnectionBtn" is="emby-button" type="button" class="raised">
+                            <span>Test Connessione &amp; Siti</span>
+                        </button>
+                        <span id="dsHealthStatus" style="font-size: 0.92em; opacity: 0.9;"></span>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Integrazione Interfaccia Utente</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input id="dsEnableSeerrFinModalButton" type="checkbox" is="emby-checkbox" />
+                            <span>Pulsante "Guarda in Streaming" nel modale di SeerrFin</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Verifica on-demand la disponibilità su VibraVid quando apri un modale SeerrFin e aggiunge il pulsante Play.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input id="dsEnableSearchStreamingRow" type="checkbox" is="emby-checkbox" />
+                            <span>Riga dedicata "Streaming" nella pagina di ricerca</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Mostra una riga indipendente nella ricerca (lente di ingrandimento) collegata direttamente ai servizi VibraVid abilitati.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input id="dsEnableTvSeriesSupport" type="checkbox" is="emby-checkbox" />
+                            <span>Abilita supporto Serie TV (selettore Stagione/Episodio)</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Permette di selezionare stagione ed episodio prima di avviare lo streaming.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Stabilità e Protezione Infrastruttura</h3>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsSearchTimeoutSeconds">Timeout Ricerca (secondi)</label>
+                        <input id="dsSearchTimeoutSeconds" type="number" is="emby-input" min="3" max="45" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsResolveTimeoutSeconds">Timeout Risoluzione Stream (secondi)</label>
+                        <input id="dsResolveTimeoutSeconds" type="number" is="emby-input" min="5" max="90" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsMaxConcurrentSearches">Max Ricerche Concorrenti</label>
+                        <input id="dsMaxConcurrentSearches" type="number" is="emby-input" min="1" max="16" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsMaxConcurrentStreams">Max Richieste Proxy Stream Concorrenti</label>
+                        <input id="dsMaxConcurrentStreams" type="number" is="emby-input" min="1" max="32" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsMaxActiveSessions">Max Sessioni Attive in Memoria</label>
+                        <input id="dsMaxActiveSessions" type="number" is="emby-input" min="2" max="128" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsSessionIdleTimeoutMinutes">Scadenza Sessione Inattiva (minuti)</label>
+                        <input id="dsSessionIdleTimeoutMinutes" type="number" is="emby-input" min="5" max="360" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="dsCacheTtlSeconds">TTL Cache Ricerche (secondi)</label>
+                        <input id="dsCacheTtlSeconds" type="number" is="emby-input" min="30" max="3600" />
+                    </div>
+                    <div class="checkboxContainer">
+                        <label>
+                            <input id="dsDeveloperMode" type="checkbox" is="emby-checkbox" />
+                            <span>Developer Mode (disabilita cache browser sugli script UI)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <button is="emby-button" type="submit" class="raised button-submit block">
+                        <span>Salva Configurazione</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>
