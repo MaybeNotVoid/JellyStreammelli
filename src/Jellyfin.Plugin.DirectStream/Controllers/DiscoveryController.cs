@@ -1,8 +1,10 @@
 using Jellyfin.Plugin.DirectStream.Models;
 using Jellyfin.Plugin.DirectStream.Providers;
 using Jellyfin.Plugin.DirectStream.Services;
+using Jellyfin.Plugin.DirectStream.Startup;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.DirectStream.Controllers;
 
@@ -17,15 +19,18 @@ public sealed class DiscoveryController : ControllerBase
     private readonly IConfigurationProvider _configProvider;
     private readonly SearchCoordinatorService _searchCoordinator;
     private readonly IStreamProvider _provider;
+    private readonly ILogger<DiscoveryController> _logger;
 
     public DiscoveryController(
         IConfigurationProvider configProvider,
         SearchCoordinatorService searchCoordinator,
-        IStreamProvider provider)
+        IStreamProvider provider,
+        ILogger<DiscoveryController> logger)
     {
         _configProvider = configProvider;
         _searchCoordinator = searchCoordinator;
         _provider = provider;
+        _logger = logger;
     }
 
     [HttpGet("client-config")]
@@ -108,7 +113,14 @@ public sealed class DiscoveryController : ControllerBase
     [Authorize(Policy = "RequiresElevation")]
     public async Task<ActionResult<ProviderHealthDto>> GetHealth(CancellationToken cancellationToken)
     {
+        if (!FileTransformationRegistrar.IsRegistered)
+        {
+            FileTransformationRegistrar.TryRegister(_logger);
+        }
+
         var health = await _provider.CheckHealthAsync(cancellationToken).ConfigureAwait(false);
+        health.UiRegistered = FileTransformationRegistrar.IsRegistered;
+        health.UiStatus = FileTransformationRegistrar.LastStatus;
         return Ok(health);
     }
 
@@ -118,8 +130,15 @@ public sealed class DiscoveryController : ControllerBase
         [FromBody] HealthCheckOverrideDto? request,
         CancellationToken cancellationToken)
     {
+        if (!FileTransformationRegistrar.IsRegistered)
+        {
+            FileTransformationRegistrar.TryRegister(_logger);
+        }
+
         var health = await _provider.CheckHealthAsync(request?.BaseUrl, request?.ApiKey, cancellationToken)
             .ConfigureAwait(false);
+        health.UiRegistered = FileTransformationRegistrar.IsRegistered;
+        health.UiStatus = FileTransformationRegistrar.LastStatus;
         return Ok(health);
     }
 }

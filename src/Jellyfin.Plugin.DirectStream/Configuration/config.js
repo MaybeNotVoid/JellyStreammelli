@@ -80,10 +80,13 @@ export default function (view) {
             const healthy = data && (data.healthy === true || data.Healthy === true);
             const sitesRaw = data && (data.availableSites || data.AvailableSites);
             const errText = data && (data.error || data.Error);
+            const uiReg = data && (data.uiRegistered === true || data.UiRegistered === true);
+            const uiStatus = data && (data.uiStatus || data.UiStatus || '');
 
             if (healthy) {
                 const sites = Array.isArray(sitesRaw) ? sitesRaw.join(', ') : '';
-                statusEl.textContent = 'Connesso! Siti disponibili: ' + (sites || 'nessuno');
+                const uiNote = uiReg ? ' • UI Web: attiva' : (' • UI Web: ' + (uiStatus || 'non registrata'));
+                statusEl.textContent = 'Connesso! Siti: ' + (sites || 'nessuno') + uiNote;
                 statusEl.style.color = '#4caf50';
             } else {
                 statusEl.textContent = 'Errore: ' + (errText || 'VibraVid non raggiungibile');

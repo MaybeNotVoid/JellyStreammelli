@@ -18,7 +18,12 @@
 
     function findSearchPage() {
         const pages = document.querySelectorAll('#searchPage');
-        for (let i = 0; i < pages.length; i++) {
+        for (let i = pages.length - 1; i >= 0; i--) {
+            if (!pages[i].classList.contains('hide') && pages[i].offsetParent !== null) {
+                return pages[i];
+            }
+        }
+        for (let i = pages.length - 1; i >= 0; i--) {
             if (!pages[i].classList.contains('hide')) {
                 return pages[i];
             }
@@ -111,12 +116,22 @@
         return card;
     }
 
+    function insertSearchSection(searchPage, section) {
+        const container = findResultsContainer(searchPage);
+        if (container) {
+            container.appendChild(section);
+            return true;
+        }
+        const noResults = searchPage.querySelector('.noItemsMessage');
+        if (noResults && noResults.parentNode) {
+            noResults.parentNode.insertBefore(section, noResults.nextSibling);
+            return true;
+        }
+        return false;
+    }
+
     function renderRow(searchPage, statusText, items) {
         removeRow(searchPage);
-        const container = findResultsContainer(searchPage);
-        if (!container) {
-            return;
-        }
 
         const section = document.createElement('div');
         section.className = 'verticalSection ds-search-section';
@@ -138,7 +153,7 @@
             section.appendChild(strip);
         }
 
-        container.appendChild(section);
+        insertSearchSection(searchPage, section);
     }
 
     async function executeSearch(query) {

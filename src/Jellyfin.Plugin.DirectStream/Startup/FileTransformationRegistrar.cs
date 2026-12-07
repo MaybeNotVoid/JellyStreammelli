@@ -1,13 +1,14 @@
 using System.Runtime.Loader;
+using System.Text.Json;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json.Linq;
 
 namespace Jellyfin.Plugin.DirectStream.Startup;
 
 /// <summary>
 /// Registers DirectStream's index.html injection via the Jellyfin File Transformation plugin at startup.
-/// Uses reflection over AssemblyLoadContext so there is no hard binary dependency.
+/// Builds the JObject payload using File Transformation's own JObject type via reflection so there is
+/// zero Newtonsoft.Json AssemblyLoadContext conflict.
 /// </summary>
 public sealed class FileTransformationRegistrar : IScheduledTask
 {
@@ -21,6 +22,10 @@ public sealed class FileTransformationRegistrar : IScheduledTask
         _logger = logger;
     }
 
+    public static bool IsRegistered { get; private set; }
+
+    public static string LastStatus { get; private set; } = "Not yet executed";
+
     public string Name => "DirectStream UI Registration";
 
     public string Key => "Jellyfin.Plugin.DirectStream.Startup";
@@ -31,6 +36,12 @@ public sealed class FileTransformationRegistrar : IScheduledTask
 
     public Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
+        TryRegister(_logger);
+        return Task.CompletedTask;
+    }
+
+    public static bool TryRegister(ILogger logger)
+    {
         try
         {
             var assembly = AssemblyLoadContext.All
@@ -39,38 +50,67 @@ public sealed class FileTransformationRegistrar : IScheduledTask
 
             if (assembly is null)
             {
-                _logger.LogWarning(
+                IsRegistered = false;
+                LastStatus = "File Transformation plugin not found";
+                logger.LogWarning(
                     "DirectStream: File Transformation plugin not detected. Backend API remains active, but Web UI scripts were not injected.");
-                return Task.CompletedTask;
+                return false;
             }
 
             var pluginInterface = assembly.GetType("Jellyfin.Plugin.FileTransformation.PluginInterface");
             var registerMethod = pluginInterface?.GetMethod("RegisterTransformation");
             if (registerMethod is null)
             {
-                _logger.LogWarning(
-                    "DirectStream: File Transformation PluginInterface.RegisterTransformation method was not found.");
-                return Task.CompletedTask;
+                IsRegistered = false;
+                LastStatus = "File Transformation RegisterTransformation method not found";
+                logger.LogWarning("DirectStream: {Status}", LastStatus);
+                return false;
             }
 
-            var payload = new JObject
+            var parameters = registerMethod.GetParameters();
+            if (parameters.Length != 1)
             {
-                ["id"] = IndexHtmlTransformationId,
-                ["fileNamePattern"] = "index.html",
-                ["callbackAssembly"] = GetType().Assembly.FullName,
-                ["callbackClass"] = typeof(IndexHtmlPatcher).FullName,
-                ["callbackMethod"] = nameof(IndexHtmlPatcher.PatchIndexHtml)
-            };
+                IsRegistered = false;
+                LastStatus = $"Unexpected RegisterTransformation signature ({parameters.Length} params)";
+                logger.LogWarning("DirectStream: {Status}", LastStatus);
+                return false;
+            }
 
-            registerMethod.Invoke(null, [payload]);
-            _logger.LogInformation("DirectStream: registered index.html UI transformation successfully.");
+            var payloadJson = JsonSerializer.Serialize(new
+            {
+                id = IndexHtmlTransformationId,
+                fileNamePattern = "index.html",
+                callbackAssembly = typeof(FileTransformationRegistrar).Assembly.FullName,
+                callbackClass = typeof(IndexHtmlPatcher).FullName,
+                callbackMethod = nameof(IndexHtmlPatcher.PatchIndexHtml)
+            });
+
+            var paramType = parameters[0].ParameterType;
+            var parseMethod = paramType.GetMethod("Parse", [typeof(string)]);
+            if (parseMethod is null)
+            {
+                IsRegistered = false;
+                LastStatus = $"Cannot parse payload into {paramType.FullName}";
+                logger.LogWarning("DirectStream: {Status}", LastStatus);
+                return false;
+            }
+
+            var payloadArg = parseMethod.Invoke(null, [payloadJson]);
+            registerMethod.Invoke(null, [payloadArg]);
+
+            IsRegistered = true;
+            LastStatus = "Registered with File Transformation";
+            logger.LogInformation("DirectStream: registered index.html UI transformation successfully.");
+            return true;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "DirectStream: failed to register File Transformation patch. Jellyfin startup unaffected.");
+            var inner = ex.InnerException ?? ex;
+            IsRegistered = false;
+            LastStatus = $"{inner.GetType().Name}: {inner.Message}";
+            logger.LogError(inner, "DirectStream: failed to register File Transformation patch. Jellyfin startup unaffected.");
+            return false;
         }
-
-        return Task.CompletedTask;
     }
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()

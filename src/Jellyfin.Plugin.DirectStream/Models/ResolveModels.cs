@@ -98,6 +98,12 @@ public sealed class ProviderHealthDto
 
     [JsonPropertyName("error")]
     public string? Error { get; set; }
+
+    [JsonPropertyName("uiRegistered")]
+    public bool UiRegistered { get; set; }
+
+    [JsonPropertyName("uiStatus")]
+    public string UiStatus { get; set; } = string.Empty;
 }
 
 public sealed class HealthCheckOverrideDto
