@@ -65,21 +65,32 @@ export default function (view) {
         statusEl.textContent = 'Verifica in corso...';
         statusEl.style.color = '';
 
+        const payload = {
+            baseUrl: view.querySelector('#dsVibraVidBaseUrl').value.trim(),
+            apiKey: view.querySelector('#dsVibraVidApiKey').value.trim()
+        };
+
         ApiClient.ajax({
             url: ApiClient.getUrl('DirectStream/admin/health'),
-            type: 'GET',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(payload),
             dataType: 'json'
         }).then(function (data) {
-            if (data && data.healthy) {
-                const sites = Array.isArray(data.availableSites) ? data.availableSites.join(', ') : '';
+            const healthy = data && (data.healthy === true || data.Healthy === true);
+            const sitesRaw = data && (data.availableSites || data.AvailableSites);
+            const errText = data && (data.error || data.Error);
+
+            if (healthy) {
+                const sites = Array.isArray(sitesRaw) ? sitesRaw.join(', ') : '';
                 statusEl.textContent = 'Connesso! Siti disponibili: ' + (sites || 'nessuno');
                 statusEl.style.color = '#4caf50';
             } else {
-                statusEl.textContent = 'Errore: ' + ((data && data.error) || 'VibraVid non raggiungibile');
+                statusEl.textContent = 'Errore: ' + (errText || 'VibraVid non raggiungibile');
                 statusEl.style.color = '#f44336';
             }
         }).catch(function (err) {
-            statusEl.textContent = 'Errore connessione (' + (err && err.status ? err.status : 'rete') + '). Salva prima la configurazione.';
+            statusEl.textContent = 'Errore chiamata API (' + (err && err.status ? err.status : 'rete') + ').';
             statusEl.style.color = '#f44336';
         });
     }

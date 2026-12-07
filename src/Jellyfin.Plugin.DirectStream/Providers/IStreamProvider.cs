@@ -10,6 +10,9 @@ public interface IStreamProvider
 {
     Task<ProviderHealthDto> CheckHealthAsync(CancellationToken cancellationToken);
 
+    Task<ProviderHealthDto> CheckHealthAsync(string? baseUrlOverride, string? apiKeyOverride, CancellationToken cancellationToken) =>
+        CheckHealthAsync(cancellationToken);
+
     Task<IReadOnlyList<string>> GetAvailableSitesAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SearchResultItem>> SearchAsync(string site, string query, CancellationToken cancellationToken);

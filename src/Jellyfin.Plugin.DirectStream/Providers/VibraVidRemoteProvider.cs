@@ -34,10 +34,20 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
         _logger = logger;
     }
 
-    public async Task<ProviderHealthDto> CheckHealthAsync(CancellationToken cancellationToken)
+    public Task<ProviderHealthDto> CheckHealthAsync(CancellationToken cancellationToken) =>
+        CheckHealthAsync(null, null, cancellationToken);
+
+    public async Task<ProviderHealthDto> CheckHealthAsync(
+        string? baseUrlOverride,
+        string? apiKeyOverride,
+        CancellationToken cancellationToken)
     {
         var config = _configProvider.Current;
-        var baseUrl = config.VibraVidBaseUrl;
+        var baseUrl = string.IsNullOrWhiteSpace(baseUrlOverride)
+            ? config.VibraVidBaseUrl
+            : baseUrlOverride.Trim().TrimEnd('/');
+        var apiKey = apiKeyOverride is null ? config.VibraVidApiKey : apiKeyOverride.Trim();
+
         var dto = new ProviderHealthDto
         {
             BaseUrl = baseUrl,
@@ -47,25 +57,36 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
         try
         {
             using var timeoutCts = CreateTimeoutCts(config.SearchTimeoutSeconds, cancellationToken);
-            using var healthResponse = await SendRawAsync(HttpMethod.Get, "/api/remote/health/", null, timeoutCts.Token)
+            using var healthResponse = await SendRawAsync(
+                    HttpMethod.Get,
+                    "/api/remote/health/",
+                    null,
+                    timeoutCts.Token,
+                    baseUrl,
+                    apiKey)
                 .ConfigureAwait(false);
 
             if (!healthResponse.IsSuccessStatusCode)
             {
-                dto.Error = $"VibraVid health endpoint returned HTTP {(int)healthResponse.StatusCode}.";
+                dto.Error = $"VibraVid health endpoint ha risposto HTTP {(int)healthResponse.StatusCode} ({baseUrl}).";
                 return dto;
             }
 
-            var sites = await GetAvailableSitesInternalAsync(timeoutCts.Token).ConfigureAwait(false);
+            var sites = await GetAvailableSitesInternalAsync(timeoutCts.Token, baseUrl, apiKey).ConfigureAwait(false);
             _circuitBreaker.RecordSuccess();
             dto.Healthy = true;
             dto.CircuitState = _circuitBreaker.CurrentState.ToString();
             dto.AvailableSites = sites;
             return dto;
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            dto.Error = $"Timeout dopo {config.SearchTimeoutSeconds}s verso {baseUrl} (controlla firewall porta 8786 e host 0.0.0.0 su VibraVid).";
+            return dto;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            dto.Error = ex.Message;
+            dto.Error = $"{ex.Message} ({baseUrl})";
             return dto;
         }
     }
@@ -73,7 +94,7 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
     public Task<IReadOnlyList<string>> GetAvailableSitesAsync(CancellationToken cancellationToken)
     {
         var timeout = _configProvider.Current.SearchTimeoutSeconds;
-        return ExecuteProtectedAsync(timeout, GetAvailableSitesInternalAsync, cancellationToken);
+        return ExecuteProtectedAsync(timeout, ct => GetAvailableSitesInternalAsync(ct), cancellationToken);
     }
 
     public Task<IReadOnlyList<SearchResultItem>> SearchAsync(string site, string query, CancellationToken cancellationToken)
@@ -213,9 +234,19 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
         }
     }
 
-    private async Task<IReadOnlyList<string>> GetAvailableSitesInternalAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> GetAvailableSitesInternalAsync(
+        CancellationToken cancellationToken,
+        string? baseUrlOverride = null,
+        string? apiKeyOverride = null)
     {
-        using var resp = await SendRawAsync(HttpMethod.Get, "/api/remote/sites/", null, cancellationToken).ConfigureAwait(false);
+        using var resp = await SendRawAsync(
+                HttpMethod.Get,
+                "/api/remote/sites/",
+                null,
+                cancellationToken,
+                baseUrlOverride,
+                apiKeyOverride)
+            .ConfigureAwait(false);
         using var doc = await ParseResponseOrThrowAsync(resp, cancellationToken).ConfigureAwait(false);
         var list = new List<string>();
         if (doc.RootElement.TryGetProperty("sites", out var arr) && arr.ValueKind == JsonValueKind.Array)
@@ -287,10 +318,13 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
         HttpMethod method,
         string relativePath,
         HttpContent? content,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? baseUrlOverride = null,
+        string? apiKeyOverride = null)
     {
         var config = _configProvider.Current;
-        var baseUrl = config.VibraVidBaseUrl.TrimEnd('/');
+        var baseUrl = (string.IsNullOrWhiteSpace(baseUrlOverride) ? config.VibraVidBaseUrl : baseUrlOverride).TrimEnd('/');
+        var apiKey = apiKeyOverride ?? config.VibraVidApiKey;
         if (!Uri.TryCreate($"{baseUrl}{relativePath}", UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
@@ -299,9 +333,9 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
 
         using var request = new HttpRequestMessage(method, uri) { Content = content };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (!string.IsNullOrWhiteSpace(config.VibraVidApiKey))
+        if (!string.IsNullOrWhiteSpace(apiKey))
         {
-            request.Headers.TryAddWithoutValidation(KeyHeaderName, config.VibraVidApiKey);
+            request.Headers.TryAddWithoutValidation(KeyHeaderName, apiKey);
         }
 
         var client = _httpClientFactory.CreateClient(PluginServiceRegistrator.VibraVidHttpClientName);

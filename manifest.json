@@ -10,6 +10,15 @@
     "repositoryUrl": "https://github.com/MaybeNotVoid/JellyStreammelli",
     "versions": [
       {
+        "version": "1.0.2.0",
+        "changelog": "Fixed Jellyfin 12 PascalCase JSON serialization mismatch by adding explicit camelCase JsonPropertyName contracts across all DTOs, and upgraded Test Connection to test unsaved form URL/API Key directly with detailed diagnostics.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/MaybeNotVoid/JellyStreammelli/releases/download/v1.0.2.0/Jellyfin.Plugin.DirectStream_1.0.2.0.zip",
+        "checksum": "EEFDABEDDE407ED5ED9D7DF62DE41B10",
+        "timestamp": "2026-12-07T22:23:00.0000000Z",
+        "dependencies": []
+      },
+      {
         "version": "1.0.1.0",
         "changelog": "Added custom Jellyfin plugin thumbnail icon (thumb.png), custom settings header banner (banner.png), and expanded default non-DRM VibraVid site list.",
         "targetAbi": "12.0.0.0",

@@ -30,15 +30,15 @@ public sealed class DiscoveryController : ControllerBase
 
     [HttpGet("client-config")]
     [Authorize]
-    public ActionResult GetClientConfig()
+    public ActionResult<ClientConfigDto> GetClientConfig()
     {
         var config = _configProvider.Current;
-        return Ok(new
+        return Ok(new ClientConfigDto
         {
-            enableSeerrFinModalButton = config.EnableSeerrFinModalButton,
-            enableSearchStreamingRow = config.EnableSearchStreamingRow,
-            enableTvSeriesSupport = config.EnableTvSeriesSupport,
-            enabledSites = config.GetEnabledSites()
+            EnableSeerrFinModalButton = config.EnableSeerrFinModalButton,
+            EnableSearchStreamingRow = config.EnableSearchStreamingRow,
+            EnableTvSeriesSupport = config.EnableTvSeriesSupport,
+            EnabledSites = config.GetEnabledSites()
         });
     }
 
@@ -109,6 +109,17 @@ public sealed class DiscoveryController : ControllerBase
     public async Task<ActionResult<ProviderHealthDto>> GetHealth(CancellationToken cancellationToken)
     {
         var health = await _provider.CheckHealthAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(health);
+    }
+
+    [HttpPost("admin/health")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<ActionResult<ProviderHealthDto>> TestHealth(
+        [FromBody] HealthCheckOverrideDto? request,
+        CancellationToken cancellationToken)
+    {
+        var health = await _provider.CheckHealthAsync(request?.BaseUrl, request?.ApiKey, cancellationToken)
+            .ConfigureAwait(false);
         return Ok(health);
     }
 }
