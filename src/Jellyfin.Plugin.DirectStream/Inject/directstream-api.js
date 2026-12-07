@@ -181,6 +181,14 @@
                 keepalive: true,
                 credentials: 'same-origin'
             }).catch(function () {});
+        },
+
+        getCastSessions: function (signal) {
+            return requestJson('GET', 'DirectStream/cast/sessions', undefined, signal);
+        },
+
+        castPlay: function (payload, signal) {
+            return requestJson('POST', 'DirectStream/cast/play', payload, signal);
         }
     };
 })(window);

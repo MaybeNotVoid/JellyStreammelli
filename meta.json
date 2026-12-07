@@ -5,7 +5,7 @@
   "overview": "Direct streaming bridge for Jellyfin 12 powered by VibraVid Remote API.",
   "owner": "MaybeNotVoid",
   "category": "General",
-  "version": "1.1.0.0",
+  "version": "1.2.0.0",
   "targetAbi": "12.0.0.0",
   "imagePath": "thumb.png",
   "status": "Active",

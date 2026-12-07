@@ -58,7 +58,7 @@ public static class WebConfigPatcher
             menuLinks.Add(new JsonObject
             {
                 ["name"] = "Streaming",
-                ["icon"] = "play_circle",
+                ["icon"] = "play_arrow",
                 ["url"] = StreamingRouteUrl
             });
         }

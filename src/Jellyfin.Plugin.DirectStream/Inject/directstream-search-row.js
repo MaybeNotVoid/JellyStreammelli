@@ -12,20 +12,30 @@
     let enabled = false;
     let observer = null;
     let debounceTimer = null;
+    let observerThrottleTimer = null;
     let activeAbort = null;
-    let boundInput = null;
+    let pendingQuery = '';
     let lastQuery = '';
     let lastState = null; // { status: 'loading'|'ready'|'empty'|'error', items: [], note: '' }
 
-    function findSearchPage() {
-        const pages = document.querySelectorAll('#searchPage');
-        for (let i = pages.length - 1; i >= 0; i--) {
-            if (!pages[i].classList.contains('hide') && pages[i].offsetParent !== null) {
-                return pages[i];
-            }
+    function isVisible(el) {
+        if (!el || !el.isConnected) {
+            return false;
         }
+        if (el.classList && el.classList.contains('hide')) {
+            return false;
+        }
+        if (el.closest && el.closest('.hide')) {
+            return false;
+        }
+        const style = global.getComputedStyle ? global.getComputedStyle(el) : null;
+        return !style || (style.display !== 'none' && style.visibility !== 'hidden');
+    }
+
+    function findSearchPage() {
+        const pages = document.querySelectorAll('#searchPage, .searchPage, [data-type="search"]');
         for (let i = pages.length - 1; i >= 0; i--) {
-            if (!pages[i].classList.contains('hide')) {
+            if (isVisible(pages[i])) {
                 return pages[i];
             }
         }
@@ -33,13 +43,17 @@
     }
 
     function findSearchInput(searchPage) {
-        if (!searchPage) {
-            return null;
+        const root = searchPage || document;
+        const candidates = root.querySelectorAll('#searchTextInput, input[type="search"]:not(.ds-hub-input), input.searchfields-txt');
+        for (let i = candidates.length - 1; i >= 0; i--) {
+            if (isVisible(candidates[i])) {
+                return candidates[i];
+            }
         }
-        return searchPage.querySelector('#searchTextInput, input[type="search"], input.searchfields-txt');
+        return null;
     }
 
-    function readActiveQuery(searchPage, input) {
+    function readActiveQuery(input) {
         const fromInput = input && input.value ? input.value.trim() : '';
         if (fromInput) {
             return fromInput;
@@ -77,6 +91,11 @@
         const noResults = searchPage.querySelector('.noItemsMessage');
         if (noResults && noResults.parentNode) {
             noResults.parentNode.insertBefore(section, noResults.nextSibling);
+            return true;
+        }
+        const seerrSection = searchPage.querySelector('.seerrfin-search-section');
+        if (seerrSection && seerrSection.parentNode) {
+            seerrSection.parentNode.insertBefore(section, seerrSection.nextSibling);
             return true;
         }
         searchPage.appendChild(section);
@@ -203,6 +222,7 @@
         }
         activeAbort = new AbortController();
         lastQuery = query;
+        pendingQuery = '';
         lastState = { status: 'loading', items: [], note: '' };
         renderCurrentState(searchPage, query);
 
@@ -210,7 +230,7 @@
             const data = await ns.api.search(query, activeAbort.signal);
             const currentPage = findSearchPage();
             const currentInput = findSearchInput(currentPage);
-            if (!currentPage || readActiveQuery(currentPage, currentInput) !== query) {
+            if (!currentPage || readActiveQuery(currentInput) !== query) {
                 return;
             }
 
@@ -240,7 +260,59 @@
         }
     }
 
-    function syncSearchPage() {
+    function scheduleForQuery(query, fromUserInput) {
+        const searchPage = findSearchPage();
+        if (!searchPage) {
+            return;
+        }
+
+        if (query.length < MIN_QUERY_LEN) {
+            pendingQuery = '';
+            lastQuery = '';
+            lastState = null;
+            clearTimeout(debounceTimer);
+            if (activeAbort) {
+                activeAbort.abort();
+            }
+            removeRow(searchPage);
+            return;
+        }
+
+        // Restore cached section immediately if Jellyfin/SeerrFin re-rendered DOM
+        if (query === lastQuery && lastState) {
+            const existing = searchPage.querySelector('.ds-search-section');
+            if (!existing || existing.getAttribute('data-ds-query') !== query) {
+                renderCurrentState(searchPage, query);
+            }
+            return;
+        }
+
+        // CRITICAL: Never reset debounceTimer from MutationObserver if the exact same query is already scheduled!
+        if (!fromUserInput && query === pendingQuery) {
+            return;
+        }
+
+        pendingQuery = query;
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function () {
+            executeSearch(query);
+        }, DEBOUNCE_MS);
+    }
+
+    function onUserInputEvent(e) {
+        if (!enabled || !e || !e.target) {
+            return;
+        }
+        const target = e.target;
+        if (target.classList && target.classList.contains('ds-hub-input')) {
+            return;
+        }
+        if (target.matches && target.matches('#searchTextInput, input[type="search"], input.searchfields-txt')) {
+            scheduleForQuery((target.value || '').trim(), true);
+        }
+    }
+
+    function onDomOrRouteCheck() {
         if (!enabled) {
             return;
         }
@@ -249,34 +321,18 @@
             return;
         }
         const input = findSearchInput(searchPage);
-        if (input && boundInput !== input) {
-            boundInput = input;
-            input.addEventListener('input', syncSearchPage);
-        }
+        const query = readActiveQuery(input);
+        scheduleForQuery(query, false);
+    }
 
-        const query = readActiveQuery(searchPage, input);
-        if (query.length < MIN_QUERY_LEN) {
-            lastQuery = '';
-            lastState = null;
-            if (activeAbort) {
-                activeAbort.abort();
-            }
-            removeRow(searchPage);
+    function onMutations() {
+        if (!enabled || observerThrottleTimer) {
             return;
         }
-
-        // If Jellyfin re-rendered DOM and wiped our section for the same query, restore immediately from memory!
-        if (query === lastQuery && lastState) {
-            if (!searchPage.querySelector('.ds-search-section[data-ds-query]')) {
-                renderCurrentState(searchPage, query);
-            }
-            return;
-        }
-
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(function () {
-            executeSearch(query);
-        }, DEBOUNCE_MS);
+        observerThrottleTimer = setTimeout(function () {
+            observerThrottleTimer = null;
+            onDomOrRouteCheck();
+        }, 180);
     }
 
     ns.searchRow = {
@@ -285,15 +341,20 @@
                 return;
             }
             enabled = true;
-            syncSearchPage();
-            global.addEventListener('hashchange', syncSearchPage);
-            observer = new MutationObserver(syncSearchPage);
+            document.addEventListener('input', onUserInputEvent, true);
+            document.addEventListener('keyup', onUserInputEvent, true);
+            document.addEventListener('viewshow', onDomOrRouteCheck);
+            global.addEventListener('hashchange', onDomOrRouteCheck);
+            observer = new MutationObserver(onMutations);
             observer.observe(document.body, { childList: true, subtree: true });
+            onDomOrRouteCheck();
         },
 
         stop: function () {
             enabled = false;
             clearTimeout(debounceTimer);
+            clearTimeout(observerThrottleTimer);
+            observerThrottleTimer = null;
             if (activeAbort) {
                 activeAbort.abort();
                 activeAbort = null;
@@ -302,7 +363,10 @@
                 observer.disconnect();
                 observer = null;
             }
-            global.removeEventListener('hashchange', syncSearchPage);
+            document.removeEventListener('input', onUserInputEvent, true);
+            document.removeEventListener('keyup', onUserInputEvent, true);
+            document.removeEventListener('viewshow', onDomOrRouteCheck);
+            global.removeEventListener('hashchange', onDomOrRouteCheck);
             removeRow(document);
         }
     };

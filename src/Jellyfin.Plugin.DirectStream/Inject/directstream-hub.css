@@ -8,6 +8,7 @@
     flex-direction: column;
     overflow: hidden;
     font-family: inherit;
+    animation: ds-hub-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ds-hub-header {
@@ -54,14 +55,14 @@
 .ds-hub-body {
     flex: 1;
     overflow-y: auto;
-    padding: 20px clamp(14px, 3.5vw, 40px) 40px;
+    padding: 18px clamp(14px, 3.5vw, 40px) 40px;
 }
 
 .ds-hub-searchbar {
     display: flex;
     gap: 10px;
     max-width: 780px;
-    margin: 0 auto 16px;
+    margin: 0 auto 14px;
 }
 
 .ds-hub-input {
@@ -98,24 +99,87 @@
     background: #00b8f4;
 }
 
-.ds-hub-filters {
+/* Animated segmented slide control (Tutti / Film / Serie TV) */
+.ds-hub-segmented-wrap {
     display: flex;
-    flex-wrap: wrap;
     justify-content: center;
+    margin: 0 auto 12px;
+}
+
+.ds-hub-segmented {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: min(360px, 100%);
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ds-hub-segmented-thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    border-radius: 999px;
+    background: linear-gradient(90deg, #00a4dc, #2bc0f5);
+    box-shadow: 0 4px 14px rgba(0, 164, 220, 0.42);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.ds-hub-seg-btn {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+    border: none;
+    color: #c9d2e3;
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 7px 10px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    white-space: nowrap;
+}
+
+.ds-hub-seg-btn.active {
+    color: #fff;
+}
+
+/* Horizontal swipeable service slide strip */
+.ds-hub-services-slider {
+    display: flex;
+    align-items: center;
     gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     max-width: 960px;
-    margin: 0 auto 18px;
+    margin: 0 auto 16px;
+    padding: 4px 2px 6px;
+    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+}
+
+.ds-hub-services-slider::-webkit-scrollbar {
+    display: none;
 }
 
 .ds-hub-chip {
+    flex: 0 0 auto;
+    scroll-snap-align: center;
     background: rgba(255, 255, 255, 0.08);
     color: #d8deea;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 999px;
-    padding: 6px 13px;
+    padding: 7px 14px;
     font-size: 0.83rem;
     cursor: pointer;
     text-transform: capitalize;
+    transition: background 0.2s ease, transform 0.18s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .ds-hub-chip.active {
@@ -123,13 +187,14 @@
     color: #fff;
     border-color: #00a4dc;
     font-weight: 600;
+    transform: scale(1.04);
 }
 
 .ds-hub-status {
     text-align: center;
     font-size: 0.92rem;
     opacity: 0.82;
-    margin: 8px 0 18px;
+    margin: 6px 0 16px;
     min-height: 22px;
 }
 
@@ -160,6 +225,14 @@
     aspect-ratio: 2 / 3;
 }
 
+.ds-nav-play-svg {
+    width: 22px;
+    height: 22px;
+    display: inline-block;
+    flex-shrink: 0;
+    fill: currentColor;
+}
+
 @media (max-width: 600px) {
     .ds-hub-grid {
         grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
@@ -169,4 +242,9 @@
     .ds-hub-search-btn span:last-child {
         display: none;
     }
+}
+
+@keyframes ds-hub-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }

@@ -10,6 +10,9 @@
     let videoEl = null;
     let hlsInstance = null;
     let currentSessionId = null;
+    let currentStreamUrl = null;
+    let currentMeta = null;
+    let keepSessionAlive = false;
     let activeAbort = null;
     let keydownHandler = null;
     let hashChangeHandler = null;
@@ -57,7 +60,7 @@
         overlayEl.querySelector('.ds-player-status').hidden = true;
     }
 
-    function teardown() {
+    function teardown(preserveRemoteSession) {
         if (activeAbort) {
             activeAbort.abort();
             activeAbort = null;
@@ -85,8 +88,14 @@
 
         if (currentSessionId) {
             const sid = currentSessionId;
+            const shouldKeep = preserveRemoteSession === true || keepSessionAlive;
             currentSessionId = null;
-            ns.api.closeSession(sid);
+            currentStreamUrl = null;
+            currentMeta = null;
+            keepSessionAlive = false;
+            if (!shouldKeep) {
+                ns.api.closeSession(sid);
+            }
         }
 
         if (keydownHandler) {
@@ -126,6 +135,7 @@
                     '<select class="ds-player-select ds-select-quality" title="Qualità" hidden></select>' +
                     '<select class="ds-player-select ds-select-audio" title="Audio" hidden></select>' +
                     '<select class="ds-player-select ds-select-sub" title="Sottotitoli" hidden></select>' +
+                    '<button type="button" class="ds-player-btn ds-btn-cast" title="Trasmetti su TV / Dispositivi esterni"><span class="material-icons" aria-hidden="true" style="font-size:18px;">cast</span><span>Trasmetti</span></button>' +
                     '<button type="button" class="ds-player-btn ds-btn-fs" title="Schermo intero">Fullscreen</button>' +
                     '<button type="button" class="ds-player-btn ds-player-btn-close ds-btn-close" title="Chiudi (Esc)">Chiudi</button>' +
                 '</div>' +
@@ -142,7 +152,22 @@
         overlayEl.querySelector('.ds-player-subtitle').textContent = escapeText(subtitle);
         videoEl = overlayEl.querySelector('.ds-player-video');
 
-        overlayEl.querySelector('.ds-btn-close').addEventListener('click', teardown);
+        overlayEl.querySelector('.ds-btn-close').addEventListener('click', function () { teardown(false); });
+        overlayEl.querySelector('.ds-btn-cast').addEventListener('click', function () {
+            if (!currentSessionId || !currentStreamUrl || !ns.cast) {
+                return;
+            }
+            ns.cast.open({
+                sessionId: currentSessionId,
+                streamUrl: currentStreamUrl,
+                title: (currentMeta && currentMeta.title) || title,
+                posterUrl: (currentMeta && currentMeta.posterUrl) || null,
+                videoEl: videoEl,
+                onKeepAlive: function () {
+                    keepSessionAlive = true;
+                }
+            });
+        });
         overlayEl.querySelector('.ds-btn-fs').addEventListener('click', function () {
             if (!document.fullscreenElement && overlayEl && overlayEl.requestFullscreen) {
                 overlayEl.requestFullscreen().catch(function () {});
@@ -332,8 +357,13 @@
                 }
 
                 currentSessionId = resolved.sessionId;
-                const absoluteUrl = ns.api.buildUrl(resolved.playlistUrl);
-                attachStream(absoluteUrl, resolved.kind || 'hls');
+                currentStreamUrl = ns.api.buildUrl(resolved.playlistUrl);
+                currentMeta = {
+                    title: resolved.title || title,
+                    posterUrl: resolved.posterUrl || null
+                };
+                keepSessionAlive = false;
+                attachStream(currentStreamUrl, resolved.kind || 'hls');
             } catch (err) {
                 if (err && err.name === 'AbortError') {
                     return;

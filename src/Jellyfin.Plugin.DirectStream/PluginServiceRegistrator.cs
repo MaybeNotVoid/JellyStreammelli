@@ -49,6 +49,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<HlsManifestRewriter>();
         serviceCollection.AddSingleton<StreamSessionStore>();
         serviceCollection.AddSingleton<UpstreamProxyService>();
+        serviceCollection.AddSingleton<RemoteCastService>();
         serviceCollection.AddHostedService<SessionCleanupHostedService>();
     }
 }

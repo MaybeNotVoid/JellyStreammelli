@@ -30,6 +30,7 @@ public static class IndexHtmlPatcher
 
         var cssBlock =
             $"<link rel=\"stylesheet\" {MarkerAttribute} href=\"../DirectStream/assets/directstream-player.css?{cacheQuery}\" />"
+            + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-cast.css?{cacheQuery}\" />"
             + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-episode-picker.css?{cacheQuery}\" />"
             + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-search.css?{cacheQuery}\" />"
             + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-hub.css?{cacheQuery}\" />";
@@ -37,6 +38,7 @@ public static class IndexHtmlPatcher
         var scriptBlock =
             $"<script defer src=\"../DirectStream/assets/hls.min.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-api.js?{cacheQuery}\"></script>"
+            + $"<script defer src=\"../DirectStream/assets/directstream-cast.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-player.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-episode-picker.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-hub.js?{cacheQuery}\"></script>"

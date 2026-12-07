@@ -7,6 +7,10 @@
     }
 
     const ROUTE_HASH = '#/directstream';
+    const PLAY_ICON_SVG =
+        '<svg class="ds-nav-play-svg" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>' +
+        '</svg>';
 
     let enabled = false;
     let hubEl = null;
@@ -171,12 +175,27 @@
         }
     }
 
-    function renderChips() {
+    function updateSegmentedSlide() {
         if (!hubEl) {
             return;
         }
-        const container = hubEl.querySelector('.ds-hub-filters');
-        container.innerHTML = '';
+        const types = ['all', 'movie', 'tv'];
+        const idx = Math.max(0, types.indexOf(selectedType));
+        const thumb = hubEl.querySelector('.ds-hub-segmented-thumb');
+        if (thumb) {
+            thumb.style.transform = 'translateX(' + (idx * 100) + '%)';
+        }
+        hubEl.querySelectorAll('.ds-hub-seg-btn').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-type') === selectedType);
+        });
+    }
+
+    function renderServiceSlider() {
+        if (!hubEl) {
+            return;
+        }
+        const slider = hubEl.querySelector('.ds-hub-services-slider');
+        slider.innerHTML = '';
 
         const sites = ['all'].concat((ns.config && ns.config.enabledSites) || []);
         sites.forEach(function (site) {
@@ -186,31 +205,18 @@
             btn.textContent = site === 'all' ? 'Tutti i servizi' : site;
             btn.addEventListener('click', function () {
                 selectedSite = site;
-                renderChips();
+                slider.querySelectorAll('.ds-hub-chip').forEach(function (c) {
+                    c.classList.toggle('active', c === btn);
+                });
+                if (typeof btn.scrollIntoView === 'function') {
+                    btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
                 const input = hubEl && hubEl.querySelector('.ds-hub-input');
                 if (input && input.value.trim().length >= 2) {
                     runHubSearch(input.value.trim());
                 }
             });
-            container.appendChild(btn);
-        });
-
-        const typeOptions = [
-            { id: 'all', label: 'Film & Serie' },
-            { id: 'movie', label: 'Solo Film' },
-            { id: 'tv', label: 'Solo Serie TV' }
-        ];
-        typeOptions.forEach(function (opt) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'ds-hub-chip' + (selectedType === opt.id ? ' active' : '');
-            btn.textContent = opt.label;
-            btn.addEventListener('click', function () {
-                selectedType = opt.id;
-                renderChips();
-                renderGrid();
-            });
-            container.appendChild(btn);
+            slider.appendChild(btn);
         });
     }
 
@@ -239,8 +245,8 @@
             hubEl.innerHTML =
                 '<div class="ds-hub-header">' +
                     '<div class="ds-hub-brand">' +
-                        '<span class="material-icons ds-hub-brand-icon" aria-hidden="true">play_circle</span>' +
-                        '<span>Streaming (DirectStream)</span>' +
+                        '<span class="ds-hub-brand-icon">' + PLAY_ICON_SVG + '</span>' +
+                        '<span>Streaming</span>' +
                     '</div>' +
                     '<button type="button" class="ds-hub-back-btn">' +
                         '<span class="material-icons" aria-hidden="true">arrow_back</span>' +
@@ -255,7 +261,15 @@
                             '<span>Cerca</span>' +
                         '</button>' +
                     '</form>' +
-                    '<div class="ds-hub-filters"></div>' +
+                    '<div class="ds-hub-segmented-wrap">' +
+                        '<div class="ds-hub-segmented">' +
+                            '<div class="ds-hub-segmented-thumb"></div>' +
+                            '<button type="button" class="ds-hub-seg-btn active" data-type="all">Tutti</button>' +
+                            '<button type="button" class="ds-hub-seg-btn" data-type="movie">Film</button>' +
+                            '<button type="button" class="ds-hub-seg-btn" data-type="tv">Serie TV</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="ds-hub-services-slider"></div>' +
                     '<div class="ds-hub-status">Cerca un film, una serie TV o un anime da riprodurre in streaming.</div>' +
                     '<div class="ds-hub-warnings"></div>' +
                     '<div class="ds-hub-grid"></div>' +
@@ -263,6 +277,14 @@
 
             hubEl.querySelector('.ds-hub-back-btn').addEventListener('click', function () {
                 closeHub(true);
+            });
+
+            hubEl.querySelectorAll('.ds-hub-seg-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    selectedType = btn.getAttribute('data-type') || 'all';
+                    updateSegmentedSlide();
+                    renderGrid();
+                });
             });
 
             const form = hubEl.querySelector('.ds-hub-searchbar');
@@ -282,7 +304,8 @@
             });
 
             document.body.appendChild(hubEl);
-            renderChips();
+            updateSegmentedSlide();
+            renderServiceSlider();
         }
 
         const inputEl = hubEl.querySelector('.ds-hub-input');
@@ -299,15 +322,36 @@
     }
 
     /**
-     * Fallback client-side nav injection for Jellyfin 12's MUI sidebar drawer and top bar
-     * in case config.json was served from browser cache before File Transformation ran.
+     * Ensures every "Streaming" link in Jellyfin 12's sidebar drawer and top bar
+     * displays a crisp Play SVG icon (never a fallback letter "S" avatar).
      */
+    function upgradeExistingNavIcons() {
+        document.querySelectorAll('a[href^="#/directstream"]').forEach(function (anchor) {
+            if (anchor.querySelector('.ds-nav-play-svg')) {
+                return;
+            }
+            const iconBox = anchor.querySelector('.MuiListItemIcon-root, .MuiAvatar-root, .material-icons, svg');
+            if (iconBox) {
+                if (iconBox.classList && iconBox.classList.contains('MuiListItemIcon-root')) {
+                    iconBox.innerHTML = PLAY_ICON_SVG;
+                } else {
+                    const wrap = document.createElement('span');
+                    wrap.style.display = 'inline-flex';
+                    wrap.style.alignItems = 'center';
+                    wrap.innerHTML = PLAY_ICON_SVG;
+                    iconBox.replaceWith(wrap);
+                }
+            }
+        });
+    }
+
     function ensureNavLinks() {
         if (!enabled) {
             return;
         }
 
-        // 1. Sidebar drawer (.MuiDrawer-paper ul.MuiList-root)
+        upgradeExistingNavIcons();
+
         const drawerLists = document.querySelectorAll('.MuiDrawer-paper ul.MuiList-root');
         drawerLists.forEach(function (ul) {
             if (ul.querySelector('a[href^="#/directstream"]')) {
@@ -327,13 +371,15 @@
             anchor.setAttribute('data-ds-nav', 'true');
             anchor.classList.remove('Mui-selected');
 
-            const iconSpan = anchor.querySelector('.material-icons, svg');
-            if (iconSpan) {
-                const icon = document.createElement('span');
-                icon.className = 'material-icons';
-                icon.setAttribute('aria-hidden', 'true');
-                icon.textContent = 'play_circle';
-                iconSpan.replaceWith(icon);
+            const iconSlot = anchor.querySelector('.MuiListItemIcon-root, .material-icons, svg');
+            if (iconSlot) {
+                if (iconSlot.classList && iconSlot.classList.contains('MuiListItemIcon-root')) {
+                    iconSlot.innerHTML = PLAY_ICON_SVG;
+                } else {
+                    const wrap = document.createElement('span');
+                    wrap.innerHTML = PLAY_ICON_SVG;
+                    iconSlot.replaceWith(wrap);
+                }
             }
             const textEl = anchor.querySelector('.MuiListItemText-primary, .MuiTypography-root, span:last-child');
             if (textEl) {
@@ -343,7 +389,6 @@
             refLink.parentElement.parentNode.insertBefore(liClone, refLink.parentElement.nextSibling);
         });
 
-        // 2. Top Modern Toolbar (header.MuiAppBar-root)
         const toolbars = document.querySelectorAll('header.MuiAppBar-root .MuiToolbar-root > .MuiStack-root');
         toolbars.forEach(function (stack) {
             if (stack.querySelector('a[href^="#/directstream"]')) {
@@ -357,14 +402,12 @@
             const linkClone = refLink.cloneNode(true);
             linkClone.setAttribute('href', ROUTE_HASH);
             linkClone.setAttribute('data-ds-nav', 'true');
-            const iconSpan = linkClone.querySelector('.material-icons, svg');
-            if (iconSpan) {
-                const icon = document.createElement('span');
-                icon.className = 'material-icons';
-                icon.setAttribute('aria-hidden', 'true');
-                icon.style.fontSize = '20px';
-                icon.textContent = 'play_circle';
-                iconSpan.replaceWith(icon);
+            const iconSlot = linkClone.querySelector('.material-icons, svg, .MuiAvatar-root');
+            if (iconSlot) {
+                const wrap = document.createElement('span');
+                wrap.style.display = 'inline-flex';
+                wrap.innerHTML = PLAY_ICON_SVG;
+                iconSlot.replaceWith(wrap);
             }
             const labelEl = linkClone.querySelector('span:last-child, p');
             if (labelEl) {
