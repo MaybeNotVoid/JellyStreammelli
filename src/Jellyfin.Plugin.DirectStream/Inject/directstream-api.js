@@ -21,29 +21,78 @@
         return '/' + String(relativePath || '').replace(/^\/+/, '');
     }
 
+    function readAccessToken(client) {
+        if (!client) {
+            return '';
+        }
+        if (typeof client.accessToken === 'function') {
+            const t = client.accessToken();
+            if (t) {
+                return t;
+            }
+        }
+        return (client._serverInfo && client._serverInfo.AccessToken) || '';
+    }
+
     function buildAuthHeaders(extra) {
         const headers = Object.assign({ Accept: 'application/json' }, extra || {});
         const client = getApiClient();
-        if (client && typeof client.accessToken === 'function') {
-            const token = client.accessToken();
-            if (token) {
-                headers['X-Emby-Token'] = token;
-            }
+        const token = readAccessToken(client);
+        if (token) {
+            headers['X-Emby-Token'] = token;
+            headers['Authorization'] = 'MediaBrowser Token="' + token + '"';
         }
         return headers;
     }
 
     async function requestJson(method, relativePath, body, signal) {
+        const client = getApiClient();
+        const url = buildUrl(relativePath);
+
+        // Prefer Jellyfin's native ApiClient.ajax when no AbortSignal is needed, or fetch with full auth headers
+        if (client && typeof client.ajax === 'function' && !signal) {
+            try {
+                const opts = {
+                    url: url,
+                    type: method,
+                    dataType: 'json',
+                    cache: false
+                };
+                if (body !== undefined) {
+                    opts.contentType = 'application/json';
+                    opts.data = JSON.stringify(body);
+                }
+                return await client.ajax(opts);
+            } catch (ajaxErr) {
+                // Fall through to structured error handling
+                let msg = 'HTTP ' + ((ajaxErr && ajaxErr.status) || 'error');
+                if (ajaxErr && typeof ajaxErr.json === 'function') {
+                    try {
+                        const parsed = await ajaxErr.json();
+                        if (parsed && parsed.error) {
+                            msg = parsed.error;
+                        }
+                    } catch (_) {}
+                } else if (ajaxErr && ajaxErr.message) {
+                    msg = ajaxErr.message;
+                }
+                const err = new Error(msg);
+                err.status = ajaxErr && ajaxErr.status;
+                throw err;
+            }
+        }
+
         const init = {
             method: method,
             headers: buildAuthHeaders(body !== undefined ? { 'Content-Type': 'application/json' } : null),
-            signal: signal
+            signal: signal,
+            credentials: 'same-origin'
         };
         if (body !== undefined) {
             init.body = JSON.stringify(body);
         }
 
-        const resp = await fetch(buildUrl(relativePath), init);
+        const resp = await fetch(url, init);
         const text = await resp.text();
         let data = null;
         if (text) {
@@ -75,14 +124,21 @@
 
     ns.api = {
         buildUrl: buildUrl,
+        isReady: function () {
+            const client = getApiClient();
+            return !!(client && (typeof client.ajax === 'function' || readAccessToken(client)));
+        },
 
         getClientConfig: function (signal) {
             return requestJson('GET', 'DirectStream/client-config', undefined, signal);
         },
 
-        search: function (query, signal) {
-            const encoded = encodeURIComponent(String(query || '').trim());
-            return requestJson('GET', 'DirectStream/search?query=' + encoded, undefined, signal);
+        search: function (query, signal, site) {
+            let path = 'DirectStream/search?query=' + encodeURIComponent(String(query || '').trim());
+            if (site && site !== 'all') {
+                path += '&site=' + encodeURIComponent(site);
+            }
+            return requestJson('GET', path, undefined, signal);
         },
 
         match: async function (matchRequest, signal) {
@@ -122,10 +178,9 @@
             return fetch(url, {
                 method: 'DELETE',
                 headers: buildAuthHeaders(),
-                keepalive: true
-            }).catch(function () {
-                // Best-effort cleanup
-            });
+                keepalive: true,
+                credentials: 'same-origin'
+            }).catch(function () {});
         }
     };
 })(window);

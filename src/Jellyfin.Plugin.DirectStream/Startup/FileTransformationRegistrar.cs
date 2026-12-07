@@ -6,14 +6,16 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.DirectStream.Startup;
 
 /// <summary>
-/// Registers DirectStream's index.html injection via the Jellyfin File Transformation plugin at startup.
-/// Builds the JObject payload using File Transformation's own JObject type via reflection so there is
-/// zero Newtonsoft.Json AssemblyLoadContext conflict.
+/// Registers DirectStream's index.html and config.json injections via the Jellyfin File Transformation plugin.
+/// Builds JObject payloads using File Transformation's own JObject type via reflection to avoid ALC conflicts.
 /// </summary>
 public sealed class FileTransformationRegistrar : IScheduledTask
 {
     private static readonly Guid IndexHtmlTransformationId =
         Guid.Parse("e9b2c4d6-1a3f-48c0-8d2e-7f5a9b1c3e40");
+
+    private static readonly Guid WebConfigTransformationId =
+        Guid.Parse("f1c3d5e7-2b4a-49d1-9e3f-8a6b0c2d4f51");
 
     private readonly ILogger<FileTransformationRegistrar> _logger;
 
@@ -30,7 +32,7 @@ public sealed class FileTransformationRegistrar : IScheduledTask
 
     public string Key => "Jellyfin.Plugin.DirectStream.Startup";
 
-    public string Description => "Registers DirectStream client assets with the File Transformation plugin.";
+    public string Description => "Registers DirectStream client assets and sidebar menu link with File Transformation.";
 
     public string Category => "Startup Services";
 
@@ -52,8 +54,7 @@ public sealed class FileTransformationRegistrar : IScheduledTask
             {
                 IsRegistered = false;
                 LastStatus = "File Transformation plugin not found";
-                logger.LogWarning(
-                    "DirectStream: File Transformation plugin not detected. Backend API remains active, but Web UI scripts were not injected.");
+                logger.LogWarning("DirectStream: {Status}", LastStatus);
                 return false;
             }
 
@@ -76,15 +77,6 @@ public sealed class FileTransformationRegistrar : IScheduledTask
                 return false;
             }
 
-            var payloadJson = JsonSerializer.Serialize(new
-            {
-                id = IndexHtmlTransformationId,
-                fileNamePattern = "index.html",
-                callbackAssembly = typeof(FileTransformationRegistrar).Assembly.FullName,
-                callbackClass = typeof(IndexHtmlPatcher).FullName,
-                callbackMethod = nameof(IndexHtmlPatcher.PatchIndexHtml)
-            });
-
             var paramType = parameters[0].ParameterType;
             var parseMethod = paramType.GetMethod("Parse", [typeof(string)]);
             if (parseMethod is null)
@@ -95,12 +87,27 @@ public sealed class FileTransformationRegistrar : IScheduledTask
                 return false;
             }
 
-            var payloadArg = parseMethod.Invoke(null, [payloadJson]);
-            registerMethod.Invoke(null, [payloadArg]);
+            void RegisterOne(Guid id, string filePattern, Type callbackType, string methodName)
+            {
+                var payloadJson = JsonSerializer.Serialize(new
+                {
+                    id,
+                    fileNamePattern = filePattern,
+                    callbackAssembly = callbackType.Assembly.FullName,
+                    callbackClass = callbackType.FullName,
+                    callbackMethod = methodName
+                });
+
+                var payloadArg = parseMethod.Invoke(null, [payloadJson]);
+                registerMethod.Invoke(null, [payloadArg]);
+            }
+
+            RegisterOne(IndexHtmlTransformationId, "index.html", typeof(IndexHtmlPatcher), nameof(IndexHtmlPatcher.PatchIndexHtml));
+            RegisterOne(WebConfigTransformationId, "config.json", typeof(WebConfigPatcher), nameof(WebConfigPatcher.PatchWebConfig));
 
             IsRegistered = true;
-            LastStatus = "Registered with File Transformation";
-            logger.LogInformation("DirectStream: registered index.html UI transformation successfully.");
+            LastStatus = "Registered (index.html + config.json)";
+            logger.LogInformation("DirectStream: registered index.html and config.json UI transformations successfully.");
             return true;
         }
         catch (Exception ex)

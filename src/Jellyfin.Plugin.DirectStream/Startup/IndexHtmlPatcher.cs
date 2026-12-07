@@ -31,13 +31,15 @@ public static class IndexHtmlPatcher
         var cssBlock =
             $"<link rel=\"stylesheet\" {MarkerAttribute} href=\"../DirectStream/assets/directstream-player.css?{cacheQuery}\" />"
             + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-episode-picker.css?{cacheQuery}\" />"
-            + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-search.css?{cacheQuery}\" />";
+            + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-search.css?{cacheQuery}\" />"
+            + $"<link rel=\"stylesheet\" href=\"../DirectStream/assets/directstream-hub.css?{cacheQuery}\" />";
 
         var scriptBlock =
             $"<script defer src=\"../DirectStream/assets/hls.min.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-api.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-player.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-episode-picker.js?{cacheQuery}\"></script>"
+            + $"<script defer src=\"../DirectStream/assets/directstream-hub.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-search-row.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-seerrfin-bridge.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-boot.js?{cacheQuery}\"></script>";

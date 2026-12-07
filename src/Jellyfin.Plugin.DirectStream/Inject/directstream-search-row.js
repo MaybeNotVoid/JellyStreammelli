@@ -6,15 +6,16 @@
         return;
     }
 
-    const DEBOUNCE_MS = 600;
+    const DEBOUNCE_MS = 450;
     const MIN_QUERY_LEN = 3;
 
     let enabled = false;
     let observer = null;
     let debounceTimer = null;
     let activeAbort = null;
-    let lastQuery = '';
     let boundInput = null;
+    let lastQuery = '';
+    let lastState = null; // { status: 'loading'|'ready'|'empty'|'error', items: [], note: '' }
 
     function findSearchPage() {
         const pages = document.querySelectorAll('#searchPage');
@@ -28,7 +29,7 @@
                 return pages[i];
             }
         }
-        return pages[0] || null;
+        return null;
     }
 
     function findSearchInput(searchPage) {
@@ -36,6 +37,19 @@
             return null;
         }
         return searchPage.querySelector('#searchTextInput, input[type="search"], input.searchfields-txt');
+    }
+
+    function readActiveQuery(searchPage, input) {
+        const fromInput = input && input.value ? input.value.trim() : '';
+        if (fromInput) {
+            return fromInput;
+        }
+        const hash = global.location.hash || '';
+        const qIdx = hash.indexOf('?');
+        if (qIdx >= 0 && hash.toLowerCase().indexOf('search') >= 0) {
+            return (new URLSearchParams(hash.slice(qIdx + 1)).get('query') || '').trim();
+        }
+        return '';
     }
 
     function findResultsContainer(searchPage) {
@@ -49,10 +63,24 @@
 
     function removeRow(searchPage) {
         const root = searchPage || document;
-        const existing = root.querySelector('.ds-search-section');
-        if (existing && existing.parentNode) {
-            existing.parentNode.removeChild(existing);
+        root.querySelectorAll('.ds-search-section').forEach(function (el) {
+            el.remove();
+        });
+    }
+
+    function insertSearchSection(searchPage, section) {
+        const container = findResultsContainer(searchPage);
+        if (container) {
+            container.appendChild(section);
+            return true;
         }
+        const noResults = searchPage.querySelector('.noItemsMessage');
+        if (noResults && noResults.parentNode) {
+            noResults.parentNode.insertBefore(section, noResults.nextSibling);
+            return true;
+        }
+        searchPage.appendChild(section);
+        return true;
     }
 
     function createCard(item) {
@@ -116,41 +144,49 @@
         return card;
     }
 
-    function insertSearchSection(searchPage, section) {
-        const container = findResultsContainer(searchPage);
-        if (container) {
-            container.appendChild(section);
-            return true;
+    function renderCurrentState(searchPage, query) {
+        if (!searchPage || !lastState) {
+            return;
         }
-        const noResults = searchPage.querySelector('.noItemsMessage');
-        if (noResults && noResults.parentNode) {
-            noResults.parentNode.insertBefore(section, noResults.nextSibling);
-            return true;
-        }
-        return false;
-    }
-
-    function renderRow(searchPage, statusText, items) {
         removeRow(searchPage);
 
         const section = document.createElement('div');
         section.className = 'verticalSection ds-search-section';
+        section.setAttribute('data-ds-query', query);
 
         const titleBar = document.createElement('div');
-        titleBar.className = 'sectionTitleContainer sectionTitleContainer-cards padded-left';
+        titleBar.className = 'sectionTitleContainer sectionTitleContainer-cards padded-left ds-search-header-row';
+
         const heading = document.createElement('h2');
         heading.className = 'sectionTitle sectionTitle-cards';
-        heading.textContent = statusText ? ('Streaming (' + statusText + ')') : 'Streaming';
+        heading.textContent = lastState.status === 'loading' ? 'Streaming (ricerca su VibraVid...)' : 'Streaming';
         titleBar.appendChild(heading);
+
+        if (ns.hub) {
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'ds-search-open-hub';
+            openBtn.textContent = 'Apri sezione Streaming →';
+            openBtn.addEventListener('click', function () {
+                ns.hub.open(query);
+            });
+            titleBar.appendChild(openBtn);
+        }
+
         section.appendChild(titleBar);
 
-        if (items && items.length > 0) {
+        if (lastState.items && lastState.items.length > 0) {
             const strip = document.createElement('div');
             strip.className = 'ds-search-cards';
-            items.forEach(function (item) {
+            lastState.items.forEach(function (item) {
                 strip.appendChild(createCard(item));
             });
             section.appendChild(strip);
+        } else if (lastState.note) {
+            const noteEl = document.createElement('div');
+            noteEl.className = 'ds-search-note';
+            noteEl.textContent = lastState.note;
+            section.appendChild(noteEl);
         }
 
         insertSearchSection(searchPage, section);
@@ -166,40 +202,62 @@
             activeAbort.abort();
         }
         activeAbort = new AbortController();
-        renderRow(searchPage, 'ricerca...', []);
+        lastQuery = query;
+        lastState = { status: 'loading', items: [], note: '' };
+        renderCurrentState(searchPage, query);
 
         try {
             const data = await ns.api.search(query, activeAbort.signal);
             const currentPage = findSearchPage();
             const currentInput = findSearchInput(currentPage);
-            if (!currentPage || !currentInput || currentInput.value.trim() !== query) {
+            if (!currentPage || readActiveQuery(currentPage, currentInput) !== query) {
                 return;
             }
 
             const items = (data && data.items) || [];
             if (!items.length) {
-                removeRow(currentPage);
-                return;
+                const warn = data && data.warnings && data.warnings.length ? (' (' + data.warnings[0] + ')') : '';
+                lastState = {
+                    status: 'empty',
+                    items: [],
+                    note: 'Nessun risultato trovato sui servizi VibraVid per "' + query + '"' + warn
+                };
+            } else {
+                lastState = { status: 'ready', items: items, note: '' };
             }
-            renderRow(currentPage, '', items);
+            renderCurrentState(currentPage, query);
         } catch (err) {
             if (err && err.name === 'AbortError') {
                 return;
             }
-            removeRow(findSearchPage());
+            const currentPage = findSearchPage();
+            lastState = {
+                status: 'error',
+                items: [],
+                note: 'Errore VibraVid: ' + ((err && err.message) || 'servizio non raggiungibile')
+            };
+            renderCurrentState(currentPage, query);
         }
     }
 
-    function scheduleSearch() {
-        const searchPage = findSearchPage();
-        const input = findSearchInput(searchPage);
-        if (!searchPage || !input) {
+    function syncSearchPage() {
+        if (!enabled) {
             return;
         }
+        const searchPage = findSearchPage();
+        if (!searchPage) {
+            return;
+        }
+        const input = findSearchInput(searchPage);
+        if (input && boundInput !== input) {
+            boundInput = input;
+            input.addEventListener('input', syncSearchPage);
+        }
 
-        const query = input.value.trim();
+        const query = readActiveQuery(searchPage, input);
         if (query.length < MIN_QUERY_LEN) {
             lastQuery = '';
+            lastState = null;
             if (activeAbort) {
                 activeAbort.abort();
             }
@@ -207,33 +265,18 @@
             return;
         }
 
-        if (query === lastQuery && searchPage.querySelector('.ds-search-section')) {
+        // If Jellyfin re-rendered DOM and wiped our section for the same query, restore immediately from memory!
+        if (query === lastQuery && lastState) {
+            if (!searchPage.querySelector('.ds-search-section[data-ds-query]')) {
+                renderCurrentState(searchPage, query);
+            }
             return;
         }
 
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(function () {
-            lastQuery = query;
             executeSearch(query);
         }, DEBOUNCE_MS);
-    }
-
-    function attachIfOnSearchPage() {
-        if (!enabled) {
-            return;
-        }
-        const searchPage = findSearchPage();
-        const input = findSearchInput(searchPage);
-        if (!searchPage || !input) {
-            return;
-        }
-        if (boundInput !== input) {
-            boundInput = input;
-            input.addEventListener('input', scheduleSearch);
-        }
-        if (input.value.trim().length >= MIN_QUERY_LEN) {
-            scheduleSearch();
-        }
     }
 
     ns.searchRow = {
@@ -242,9 +285,9 @@
                 return;
             }
             enabled = true;
-            attachIfOnSearchPage();
-            global.addEventListener('hashchange', attachIfOnSearchPage);
-            observer = new MutationObserver(attachIfOnSearchPage);
+            syncSearchPage();
+            global.addEventListener('hashchange', syncSearchPage);
+            observer = new MutationObserver(syncSearchPage);
             observer.observe(document.body, { childList: true, subtree: true });
         },
 
@@ -259,7 +302,7 @@
                 observer.disconnect();
                 observer = null;
             }
-            global.removeEventListener('hashchange', attachIfOnSearchPage);
+            global.removeEventListener('hashchange', syncSearchPage);
             removeRow(document);
         }
     };

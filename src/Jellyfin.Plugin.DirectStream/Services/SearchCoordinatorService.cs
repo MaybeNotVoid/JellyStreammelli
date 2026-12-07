@@ -39,7 +39,10 @@ public sealed class SearchCoordinatorService
         _bulkhead = new SemaphoreSlim(Math.Clamp(configProvider.Current.MaxConcurrentSearches, 1, 16));
     }
 
-    public async Task<SearchResponseDto> SearchAsync(string query, CancellationToken cancellationToken)
+    public Task<SearchResponseDto> SearchAsync(string query, CancellationToken cancellationToken) =>
+        SearchAsync(query, null, cancellationToken);
+
+    public async Task<SearchResponseDto> SearchAsync(string query, string? siteFilter, CancellationToken cancellationToken)
     {
         var cleaned = (query ?? string.Empty).Trim();
         if (cleaned.Length < 2)
@@ -48,7 +51,17 @@ public sealed class SearchCoordinatorService
         }
 
         var config = _configProvider.Current;
-        var sites = config.GetEnabledSites();
+        var enabledSites = config.GetEnabledSites();
+        IReadOnlyList<string> sites = enabledSites;
+        if (!string.IsNullOrWhiteSpace(siteFilter))
+        {
+            var wanted = siteFilter.Trim().ToLowerInvariant();
+            if (enabledSites.Contains(wanted, StringComparer.OrdinalIgnoreCase))
+            {
+                sites = [wanted];
+            }
+        }
+
         var cacheKey = BuildCacheKey(cleaned, sites, config.EnableTvSeriesSupport);
 
         if (_cache.TryGet(cacheKey, out var cached))

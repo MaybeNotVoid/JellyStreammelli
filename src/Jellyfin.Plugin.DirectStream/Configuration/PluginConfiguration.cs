@@ -18,9 +18,11 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public bool EnableSearchStreamingRow { get; set; } = true;
 
+    public bool EnableSidebarStreamingSection { get; set; } = true;
+
     public bool EnableTvSeriesSupport { get; set; } = true;
 
-    public int SearchTimeoutSeconds { get; set; } = 12;
+    public int SearchTimeoutSeconds { get; set; } = 20;
 
     public int ResolveTimeoutSeconds { get; set; } = 35;
 
@@ -70,7 +72,7 @@ public class PluginConfiguration : BasePluginConfiguration
         VibraVidApiKey = (VibraVidApiKey ?? string.Empty).Trim();
         EnabledSitesCsv = string.Join(",", GetEnabledSites());
 
-        SearchTimeoutSeconds = Math.Clamp(SearchTimeoutSeconds, 3, 45);
+        SearchTimeoutSeconds = Math.Clamp(SearchTimeoutSeconds, 3, 60);
         ResolveTimeoutSeconds = Math.Clamp(ResolveTimeoutSeconds, 5, 90);
         ProxyRequestTimeoutSeconds = Math.Clamp(ProxyRequestTimeoutSeconds, 5, 60);
         MaxConcurrentSearches = Math.Clamp(MaxConcurrentSearches, 1, 16);

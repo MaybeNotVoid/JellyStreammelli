@@ -123,6 +123,9 @@ public sealed class ClientConfigDto
     [JsonPropertyName("enableSearchStreamingRow")]
     public bool EnableSearchStreamingRow { get; set; }
 
+    [JsonPropertyName("enableSidebarStreamingSection")]
+    public bool EnableSidebarStreamingSection { get; set; }
+
     [JsonPropertyName("enableTvSeriesSupport")]
     public bool EnableTvSeriesSupport { get; set; }
 

@@ -6,31 +6,40 @@
         return;
     }
     ns.booted = true;
+    ns.version = '1.1.0.0';
 
     let started = false;
+    let inFlight = false;
 
     async function init() {
-        if (started) {
+        if (started || inFlight) {
             return;
         }
-        if (!global.ApiClient || typeof global.ApiClient.accessToken !== 'function' || !global.ApiClient.accessToken()) {
+        if (!ns.api || !ns.api.isReady()) {
             return;
         }
-        started = true;
 
+        inFlight = true;
         try {
             const config = await ns.api.getClientConfig();
             ns.config = config || {};
+            started = true;
 
+            if (ns.config.enableSidebarStreamingSection !== false && ns.hub) {
+                ns.hub.start();
+            }
             if (ns.config.enableSearchStreamingRow !== false && ns.searchRow) {
                 ns.searchRow.start();
             }
             if (ns.config.enableSeerrFinModalButton !== false && ns.seerrFinBridge) {
                 ns.seerrFinBridge.start();
             }
+
+            console.info('DirectStream • v' + ns.version + ' attivo', ns.config);
         } catch (err) {
-            started = false;
-            console.warn('DirectStream: initialization deferred:', err && err.message ? err.message : err);
+            console.warn('DirectStream • init in attesa:', err && err.message ? err.message : err);
+        } finally {
+            inFlight = false;
         }
     }
 
@@ -38,7 +47,7 @@
         let attempts = 0;
         const timer = setInterval(function () {
             attempts++;
-            if (started || attempts > 60) {
+            if (started || attempts > 120) {
                 clearInterval(timer);
                 return;
             }
@@ -50,6 +59,12 @@
                 init();
             }
         });
+        document.addEventListener('viewshow', function () {
+            if (!started) {
+                init();
+            }
+        });
+        init();
     }
 
     if (document.readyState === 'loading') {

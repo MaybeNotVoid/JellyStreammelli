@@ -17,6 +17,7 @@ export default function (view) {
             view.querySelector('#dsVibraVidApiKey').value = config.VibraVidApiKey || '';
             view.querySelector('#dsEnabledSitesCsv').value = config.EnabledSitesCsv || 'streamingcommunity,animeunity,animeworld,raiplay,la7,plutotv';
             view.querySelector('#dsEnableSeerrFinModalButton').checked = config.EnableSeerrFinModalButton !== false;
+            view.querySelector('#dsEnableSidebarStreamingSection').checked = config.EnableSidebarStreamingSection !== false;
             view.querySelector('#dsEnableSearchStreamingRow').checked = config.EnableSearchStreamingRow !== false;
             view.querySelector('#dsEnableTvSeriesSupport').checked = config.EnableTvSeriesSupport !== false;
             view.querySelector('#dsSearchTimeoutSeconds').value = config.SearchTimeoutSeconds || 12;
@@ -41,6 +42,7 @@ export default function (view) {
             config.VibraVidApiKey = view.querySelector('#dsVibraVidApiKey').value.trim();
             config.EnabledSitesCsv = view.querySelector('#dsEnabledSitesCsv').value.trim();
             config.EnableSeerrFinModalButton = view.querySelector('#dsEnableSeerrFinModalButton').checked;
+            config.EnableSidebarStreamingSection = view.querySelector('#dsEnableSidebarStreamingSection').checked;
             config.EnableSearchStreamingRow = view.querySelector('#dsEnableSearchStreamingRow').checked;
             config.EnableTvSeriesSupport = view.querySelector('#dsEnableTvSeriesSupport').checked;
             config.SearchTimeoutSeconds = readNumber('#dsSearchTimeoutSeconds', 12);

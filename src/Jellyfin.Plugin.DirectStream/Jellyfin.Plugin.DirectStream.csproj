@@ -5,9 +5,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>1.0.3.0</Version>
-    <AssemblyVersion>1.0.3.0</AssemblyVersion>
-    <FileVersion>1.0.3.0</FileVersion>
+    <Version>1.1.0.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <RootNamespace>Jellyfin.Plugin.DirectStream</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
@@ -31,6 +31,8 @@
     <EmbeddedResource Include="Inject\directstream-player.js" />
     <EmbeddedResource Include="Inject\directstream-episode-picker.css" />
     <EmbeddedResource Include="Inject\directstream-episode-picker.js" />
+    <EmbeddedResource Include="Inject\directstream-hub.css" />
+    <EmbeddedResource Include="Inject\directstream-hub.js" />
     <EmbeddedResource Include="Inject\directstream-search.css" />
     <EmbeddedResource Include="Inject\directstream-search-row.js" />
     <EmbeddedResource Include="Inject\directstream-seerrfin-bridge.js" />

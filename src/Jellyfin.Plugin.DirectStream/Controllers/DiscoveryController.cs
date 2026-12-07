@@ -42,6 +42,7 @@ public sealed class DiscoveryController : ControllerBase
         {
             EnableSeerrFinModalButton = config.EnableSeerrFinModalButton,
             EnableSearchStreamingRow = config.EnableSearchStreamingRow,
+            EnableSidebarStreamingSection = config.EnableSidebarStreamingSection,
             EnableTvSeriesSupport = config.EnableTvSeriesSupport,
             EnabledSites = config.GetEnabledSites()
         });
@@ -51,6 +52,7 @@ public sealed class DiscoveryController : ControllerBase
     [Authorize]
     public async Task<ActionResult<SearchResponseDto>> Search(
         [FromQuery] string? query,
+        [FromQuery] string? site,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query) || query.Trim().Length < 2)
@@ -58,7 +60,7 @@ public sealed class DiscoveryController : ControllerBase
             return Ok(new SearchResponseDto { Query = query?.Trim() ?? string.Empty });
         }
 
-        var result = await _searchCoordinator.SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        var result = await _searchCoordinator.SearchAsync(query, site, cancellationToken).ConfigureAwait(false);
         return Ok(result);
     }
 
