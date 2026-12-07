@@ -1,3 +1,5 @@
+![DirectStream Banner](assets/banner.png)
+
 # DirectStream — Plugin Jellyfin 12.4 (VibraVid + SeerrFin)
 
 Plugin modulare per **Jellyfin 12.4** (`.NET 10`) che permette di cercare e riprodurre in streaming diretto **Film e Serie TV** usando i servizi della **[VibraVid Remote API](https://github.com/AstraeLabs/VibraVid)** (es. `streamingcommunity`, `animeunity`, `guardoseries`), integrandosi sia come **riga dedicata "Streaming"** nella pagina di ricerca di Jellyfin sia come pulsante **"Guarda in Streaming"** dentro il modale di **[SeerrFin](https://github.com/varunaditya-plus/SeerrFin)**.

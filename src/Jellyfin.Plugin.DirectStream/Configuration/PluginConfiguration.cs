@@ -12,7 +12,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string VibraVidApiKey { get; set; } = string.Empty;
 
-    public string EnabledSitesCsv { get; set; } = "streamingcommunity";
+    public string EnabledSitesCsv { get; set; } = "streamingcommunity,animeunity,animeworld,raiplay,la7,plutotv";
 
     public bool EnableSeerrFinModalButton { get; set; } = true;
 

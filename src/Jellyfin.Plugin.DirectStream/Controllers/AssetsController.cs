@@ -24,7 +24,9 @@ public sealed class AssetsController : ControllerBase
             ["directstream-search-row.js"] = ("Inject.directstream-search-row.js", "application/javascript; charset=utf-8"),
             ["directstream-search.css"] = ("Inject.directstream-search.css", "text/css; charset=utf-8"),
             ["directstream-seerrfin-bridge.js"] = ("Inject.directstream-seerrfin-bridge.js", "application/javascript; charset=utf-8"),
-            ["directstream-boot.js"] = ("Inject.directstream-boot.js", "application/javascript; charset=utf-8")
+            ["directstream-boot.js"] = ("Inject.directstream-boot.js", "application/javascript; charset=utf-8"),
+            ["banner.png"] = ("Configuration.banner.png", "image/png"),
+            ["thumb.png"] = ("Configuration.thumb.png", "image/png")
         };
 
     [HttpGet("{fileName}")]

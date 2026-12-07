@@ -7,11 +7,15 @@ export default function (view) {
     }
 
     function loadConfig() {
+        const bannerEl = view.querySelector('#dsBannerImage');
+        if (bannerEl && window.ApiClient && typeof ApiClient.getUrl === 'function') {
+            bannerEl.src = ApiClient.getUrl('DirectStream/assets/banner.png');
+        }
         Dashboard.showLoadingMsg();
         ApiClient.getPluginConfiguration(DirectStreamPluginId).then(function (config) {
             view.querySelector('#dsVibraVidBaseUrl').value = config.VibraVidBaseUrl || 'http://127.0.0.1:8786';
             view.querySelector('#dsVibraVidApiKey').value = config.VibraVidApiKey || '';
-            view.querySelector('#dsEnabledSitesCsv').value = config.EnabledSitesCsv || 'streamingcommunity';
+            view.querySelector('#dsEnabledSitesCsv').value = config.EnabledSitesCsv || 'streamingcommunity,animeunity,animeworld,raiplay,la7,plutotv';
             view.querySelector('#dsEnableSeerrFinModalButton').checked = config.EnableSeerrFinModalButton !== false;
             view.querySelector('#dsEnableSearchStreamingRow').checked = config.EnableSearchStreamingRow !== false;
             view.querySelector('#dsEnableTvSeriesSupport').checked = config.EnableTvSeriesSupport !== false;
