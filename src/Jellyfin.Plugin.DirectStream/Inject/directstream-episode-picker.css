@@ -71,6 +71,51 @@
     display: none;
 }
 
+.ds-ep-versions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ds-ep-versions::-webkit-scrollbar {
+    display: none;
+}
+
+.ds-ep-version-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.07);
+    color: #d6dce8;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.ds-ep-version-btn.active {
+    background: linear-gradient(135deg, #8e44ad, #b05ce6);
+    border-color: #c27cf0;
+    color: #fff;
+}
+
+.ds-ep-version-btn.active.is-dub {
+    background: #d97706;
+    border-color: #f59e0b;
+}
+
 .ds-ep-season-btn {
     flex: 0 0 auto;
     display: inline-flex;

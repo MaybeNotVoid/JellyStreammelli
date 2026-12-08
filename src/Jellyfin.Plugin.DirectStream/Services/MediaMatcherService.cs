@@ -1,18 +1,28 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Jellyfin.Plugin.DirectStream.Models;
 
 namespace Jellyfin.Plugin.DirectStream.Services;
 
 /// <summary>
 /// Deterministic matcher linking SeerrFin modal metadata (TMDB ID / Title / Year / Type)
-/// to VibraVid search results with clear confidence scoring to avoid false positives.
+/// to VibraVid search results, with optional SUB ITA priority for anime titles.
 /// </summary>
-public sealed class MediaMatcherService
+public sealed partial class MediaMatcherService
 {
     private const double MinAcceptScore = 0.65;
 
-    public MatchResponseDto Match(MatchRequestDto request, IReadOnlyList<SearchResultItem> candidates)
+    [GeneratedRegex(@"(\s*[\(\[]\s*(sub[\s\-]?ita|ita|dub[\s\-]?ita|jap|jpn|eng)\s*[\)\]]\s*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex TrailingLanguageTagRegex();
+
+    public MatchResponseDto Match(MatchRequestDto request, IReadOnlyList<SearchResultItem> candidates) =>
+        Match(request, candidates, preferAnimeSubIta: true);
+
+    public MatchResponseDto Match(
+        MatchRequestDto request,
+        IReadOnlyList<SearchResultItem> candidates,
+        bool preferAnimeSubIta)
     {
         if (candidates.Count == 0 || string.IsNullOrWhiteSpace(request.Title))
         {
@@ -24,13 +34,13 @@ public sealed class MediaMatcherService
         var targetYear = ParseYear(request.Year);
         var normalizedTargets = BuildNormalizedTitles(request.Title, request.OriginalTitle);
 
-        var scored = new List<(SearchResultItem Item, double Score)>(candidates.Count);
+        var scored = new List<(SearchResultItem Item, double BaseScore, double FinalScore)>(candidates.Count);
         foreach (var item in candidates)
         {
-            var score = ScoreCandidate(item, targetType, targetTmdb, targetYear, normalizedTargets);
-            if (score >= MinAcceptScore)
+            var baseScore = ScoreCandidate(item, targetType, targetTmdb, targetYear, normalizedTargets);
+            if (baseScore >= MinAcceptScore)
             {
-                scored.Add((item, score));
+                scored.Add((item, baseScore, baseScore));
             }
         }
 
@@ -39,15 +49,35 @@ public sealed class MediaMatcherService
             return new MatchResponseDto { Available = false };
         }
 
-        scored.Sort((a, b) => b.Score.CompareTo(a.Score));
+        var hasStrongAnimeSubIta = preferAnimeSubIta && scored.Any(x => x.Item.IsAnime && !x.Item.IsDub && x.BaseScore >= 0.78);
+        if (hasStrongAnimeSubIta)
+        {
+            for (var i = 0; i < scored.Count; i++)
+            {
+                var entry = scored[i];
+                var adjusted = entry.BaseScore;
+                if (entry.Item.IsAnime && !entry.Item.IsDub)
+                {
+                    adjusted += 0.25;
+                }
+                else if (entry.Item.IsDub)
+                {
+                    adjusted -= 0.12;
+                }
+
+                scored[i] = (entry.Item, entry.BaseScore, adjusted);
+            }
+        }
+
+        scored.Sort((a, b) => b.FinalScore.CompareTo(a.FinalScore));
         var best = scored[0];
 
         return new MatchResponseDto
         {
             Available = true,
-            Confidence = Math.Round(best.Score, 3),
+            Confidence = Math.Round(Math.Clamp(best.BaseScore, 0.0, 1.0), 3),
             BestMatch = best.Item,
-            Alternatives = scored.Skip(1).Take(4).Select(x => x.Item).ToArray()
+            Alternatives = scored.Skip(1).Take(7).Select(x => x.Item).ToArray()
         };
     }
 
@@ -64,7 +94,6 @@ public sealed class MediaMatcherService
             return 0.0;
         }
 
-        // Exact TMDB ID match is authoritative
         if (!string.IsNullOrEmpty(targetTmdb)
             && !string.IsNullOrWhiteSpace(item.TmdbId)
             && string.Equals(targetTmdb, item.TmdbId.Trim(), StringComparison.Ordinal))
@@ -72,7 +101,8 @@ public sealed class MediaMatcherService
             return 1.0;
         }
 
-        var itemNorm = NormalizeTitle(item.Title);
+        var cleanItemTitle = TrailingLanguageTagRegex().Replace(item.Title ?? string.Empty, string.Empty).Trim();
+        var itemNorm = NormalizeTitle(cleanItemTitle);
         if (string.IsNullOrEmpty(itemNorm))
         {
             return 0.0;
@@ -136,7 +166,7 @@ public sealed class MediaMatcherService
     private static IReadOnlyList<string> BuildNormalizedTitles(string primary, string? original)
     {
         var list = new List<string>(2);
-        var p = NormalizeTitle(primary);
+        var p = NormalizeTitle(TrailingLanguageTagRegex().Replace(primary ?? string.Empty, string.Empty));
         if (!string.IsNullOrEmpty(p))
         {
             list.Add(p);
@@ -144,7 +174,7 @@ public sealed class MediaMatcherService
 
         if (!string.IsNullOrWhiteSpace(original))
         {
-            var o = NormalizeTitle(original);
+            var o = NormalizeTitle(TrailingLanguageTagRegex().Replace(original, string.Empty));
             if (!string.IsNullOrEmpty(o) && !list.Contains(o, StringComparer.Ordinal))
             {
                 list.Add(o);

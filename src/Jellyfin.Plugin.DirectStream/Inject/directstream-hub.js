@@ -70,6 +70,13 @@
         badge.textContent = item.site || 'stream';
         poster.appendChild(badge);
 
+        if (item.audioLabel) {
+            const audioBadge = document.createElement('span');
+            audioBadge.className = 'ds-card-audio-badge ' + (item.isDub ? 'ita' : 'sub-ita');
+            audioBadge.textContent = item.audioLabel;
+            poster.appendChild(audioBadge);
+        }
+
         const overlay = document.createElement('div');
         overlay.className = 'ds-card-play-badge';
         overlay.innerHTML = '<span class="ds-card-play-circle"><span class="material-icons">play_arrow</span></span>';
@@ -89,7 +96,8 @@
         card.appendChild(metaEl);
 
         const activate = function () {
-            ns.episodePicker.playItem(item);
+            const siblings = ns.episodePicker.findSiblings ? ns.episodePicker.findSiblings(item, lastItems) : [];
+            ns.episodePicker.playItem(item, siblings);
         };
         card.addEventListener('click', activate);
         card.addEventListener('keydown', function (e) {

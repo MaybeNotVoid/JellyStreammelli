@@ -423,6 +423,9 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
         var poster = hasPayload ? (ReadString(payload, "poster") ?? ReadString(payload, "image")) : null;
         var year = ReadScalarAsString(row, "year") ?? (hasPayload ? ReadScalarAsString(payload, "year") : null);
         var lang = hasPayload ? ReadString(payload, "provider_language") : null;
+        var slug = hasPayload ? (ReadString(payload, "slug") ?? string.Empty) : string.Empty;
+
+        var (isAnime, isDub, audioLabel) = DetectAnimeAndAudio(site, title, slug, rawType, hasPayload ? payload : null);
 
         return new SearchResultItem
         {
@@ -435,7 +438,80 @@ public sealed class VibraVidRemoteProvider : IStreamProvider
             TmdbId = tmdbId,
             PosterUrl = poster,
             Language = lang,
+            IsAnime = isAnime,
+            IsDub = isDub,
+            AudioLabel = audioLabel,
             Payload = hasPayload ? payload.Clone() : JsonDocument.Parse("{}").RootElement.Clone()
+        };
+    }
+
+    private static (bool IsAnime, bool IsDub, string? AudioLabel) DetectAnimeAndAudio(
+        string site,
+        string title,
+        string slug,
+        string? rawType,
+        JsonElement? payload)
+    {
+        var siteLower = (site ?? string.Empty).Trim().ToLowerInvariant();
+        var typeLower = (rawType ?? string.Empty).Trim().ToLowerInvariant();
+        var titleLower = (title ?? string.Empty).Trim().ToLowerInvariant();
+        var slugLower = (slug ?? string.Empty).Trim().ToLowerInvariant();
+
+        var isAnimeSite = siteLower.Contains("anime") || siteLower is "crunchyroll";
+        var hasAnimeExternalIds = payload.HasValue
+            && (!string.IsNullOrWhiteSpace(ReadScalarAsString(payload.Value, "mal_id"))
+                || !string.IsNullOrWhiteSpace(ReadScalarAsString(payload.Value, "anilist_id")));
+        var isAnimeType = typeLower.Contains("anime") || typeLower is "ova" or "ona" or "tv short";
+        var isAnime = isAnimeSite || hasAnimeExternalIds || isAnimeType;
+
+        var dubFromPayload = payload.HasValue
+            && (ReadTruthyFlag(payload.Value, "DUB") || ReadTruthyFlag(payload.Value, "dub"));
+
+        var hasExplicitSubIta = titleLower.Contains("sub ita")
+            || titleLower.Contains("sub-ita")
+            || titleLower.Contains("subita")
+            || slugLower.EndsWith("-sub-ita", StringComparison.Ordinal);
+
+        var hasExplicitItaDub = !hasExplicitSubIta
+            && (titleLower.Contains("(ita)")
+                || titleLower.Contains("[ita]")
+                || titleLower.Contains("dub ita")
+                || titleLower.Contains("ita dub")
+                || titleLower.EndsWith(" ita", StringComparison.Ordinal)
+                || slugLower.EndsWith("-ita", StringComparison.Ordinal));
+
+        var isDub = !hasExplicitSubIta && (dubFromPayload || hasExplicitItaDub);
+
+        string? audioLabel = null;
+        if (isAnime)
+        {
+            audioLabel = isDub ? "ITA" : "SUB ITA";
+        }
+        else if (hasExplicitSubIta)
+        {
+            audioLabel = "SUB ITA";
+        }
+        else if (isDub)
+        {
+            audioLabel = "ITA";
+        }
+
+        return (isAnime, isDub, audioLabel);
+    }
+
+    private static bool ReadTruthyFlag(JsonElement el, string name)
+    {
+        if (!el.TryGetProperty(name, out var prop))
+        {
+            return false;
+        }
+
+        return prop.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.Number => prop.TryGetInt32(out var n) && n != 0,
+            JsonValueKind.String => prop.GetString() is "1" or "true" or "True" or "yes",
+            _ => false
         };
     }
 

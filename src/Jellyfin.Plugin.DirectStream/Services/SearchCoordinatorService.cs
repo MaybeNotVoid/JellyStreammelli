@@ -102,7 +102,7 @@ public sealed class SearchCoordinatorService
         }
 
         var primarySearch = await SearchAsync(request.Title, cancellationToken).ConfigureAwait(false);
-        var match = _matcher.Match(request, primarySearch.Items);
+        var match = _matcher.Match(request, primarySearch.Items, config.PreferAnimeSubIta);
         if (match.Available)
         {
             return match;
@@ -112,7 +112,7 @@ public sealed class SearchCoordinatorService
             && !string.Equals(request.OriginalTitle.Trim(), request.Title.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             var altSearch = await SearchAsync(request.OriginalTitle, cancellationToken).ConfigureAwait(false);
-            return _matcher.Match(request, altSearch.Items);
+            return _matcher.Match(request, altSearch.Items, config.PreferAnimeSubIta);
         }
 
         return match;
@@ -156,7 +156,7 @@ public sealed class SearchCoordinatorService
             }
         }
 
-        var deduped = Deduplicate(allItems);
+        var deduped = PrioritizeResults(Deduplicate(allItems), config.PreferAnimeSubIta);
         var response = new SearchResponseDto
         {
             Query = query,
@@ -224,6 +224,24 @@ public sealed class SearchCoordinatorService
         }
 
         return output;
+    }
+
+    private static IReadOnlyList<SearchResultItem> PrioritizeResults(
+        IReadOnlyList<SearchResultItem> items,
+        bool preferAnimeSubIta)
+    {
+        if (!preferAnimeSubIta || items.Count <= 1 || !items.Any(i => i.IsAnime))
+        {
+            return items;
+        }
+
+        // Stable ordering: Anime SUB ITA first, then general/multi-audio providers, then ITA dubbed anime
+        return items
+            .Select((item, index) => (item, index, tier: item.IsAnime ? (item.IsDub ? 2 : 0) : (item.IsDub ? 2 : 1)))
+            .OrderBy(x => x.tier)
+            .ThenBy(x => x.index)
+            .Select(x => x.item)
+            .ToArray();
     }
 
     private static string BuildCacheKey(string query, IReadOnlyList<string> sites, bool allowTv) =>

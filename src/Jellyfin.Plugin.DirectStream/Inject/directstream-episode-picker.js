@@ -20,6 +20,35 @@
         modalEl = null;
     }
 
+    function normalizeBaseTitle(title) {
+        return String(title || '')
+            .replace(/\s*[\(\[]\s*(sub[\s\-]?ita|ita|dub[\s\-]?ita|jap|jpn|eng)\s*[\)\]]\s*$/i, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+    }
+
+    function formatVersionLabel(item) {
+        const tag = item.audioLabel ? (item.audioLabel + ' • ') : '';
+        return tag + (item.site || 'stream');
+    }
+
+    function dedupeVariants(primary, alternatives) {
+        const list = [];
+        const seen = new Set();
+        [primary].concat(Array.isArray(alternatives) ? alternatives : []).forEach(function (it) {
+            if (!it) {
+                return;
+            }
+            const key = (it.site || '') + ':' + (it.id || it.title || '');
+            if (!seen.has(key)) {
+                seen.add(key);
+                list.push(it);
+            }
+        });
+        return list;
+    }
+
     function renderEpisodes(listEl, item, seasonObj) {
         listEl.innerHTML = '';
         const episodes = (seasonObj && seasonObj.episodes) || [];
@@ -43,6 +72,9 @@
                     payload: item.payload,
                     title: item.title,
                     year: item.year,
+                    isAnime: item.isAnime === true,
+                    isDub: item.isDub === true,
+                    audioLabel: item.audioLabel || null,
                     season: seasonObj.number,
                     episode: ep.number,
                     episodeName: ep.name
@@ -52,33 +84,22 @@
         });
     }
 
-    async function openForSeries(item) {
-        close();
-
-        modalEl = document.createElement('div');
-        modalEl.className = 'ds-ep-backdrop';
-        modalEl.innerHTML =
-            '<div class="ds-ep-dialog" role="dialog" aria-modal="true">' +
-                '<div class="ds-ep-header">' +
-                    '<div class="ds-ep-title"></div>' +
-                    '<button type="button" class="ds-ep-close" aria-label="Chiudi">&times;</button>' +
-                '</div>' +
-                '<div class="ds-ep-seasons"></div>' +
-                '<div class="ds-ep-list"><div class="ds-ep-empty">Caricamento stagioni (le serie lunghe possono richiedere 20–40s la prima volta)...</div></div>' +
-            '</div>';
-
-        modalEl.querySelector('.ds-ep-title').textContent = (item.title || 'Serie TV') + ' (' + item.site + ')';
-        modalEl.querySelector('.ds-ep-close').addEventListener('click', close);
-        modalEl.addEventListener('click', function (e) {
-            if (e.target === modalEl) {
-                close();
-            }
-        });
-        document.body.appendChild(modalEl);
-
+    async function loadSeasonsIntoModal(item) {
+        if (!modalEl) {
+            return;
+        }
+        if (activeAbort) {
+            activeAbort.abort();
+        }
         activeAbort = new AbortController();
+
+        const titleEl = modalEl.querySelector('.ds-ep-title');
         const seasonsEl = modalEl.querySelector('.ds-ep-seasons');
         const listEl = modalEl.querySelector('.ds-ep-list');
+
+        titleEl.textContent = (item.title || 'Serie TV') + ' (' + formatVersionLabel(item) + ')';
+        seasonsEl.innerHTML = '';
+        listEl.innerHTML = '<div class="ds-ep-empty">Caricamento stagioni (le serie lunghe possono richiedere 20–40s la prima volta)...</div>';
 
         try {
             const data = await ns.api.getSeasons(item.site, item.payload, activeAbort.signal);
@@ -116,22 +137,96 @@
         }
     }
 
+    function openForSeries(item, alternatives) {
+        close();
+        const variants = dedupeVariants(item, alternatives);
+        let currentVariant = variants[0];
+
+        modalEl = document.createElement('div');
+        modalEl.className = 'ds-ep-backdrop';
+        modalEl.innerHTML =
+            '<div class="ds-ep-dialog" role="dialog" aria-modal="true">' +
+                '<div class="ds-ep-header">' +
+                    '<div class="ds-ep-title"></div>' +
+                    '<button type="button" class="ds-ep-close" aria-label="Chiudi">&times;</button>' +
+                '</div>' +
+                '<div class="ds-ep-versions" hidden></div>' +
+                '<div class="ds-ep-seasons"></div>' +
+                '<div class="ds-ep-list"></div>' +
+            '</div>';
+
+        modalEl.querySelector('.ds-ep-close').addEventListener('click', close);
+        modalEl.addEventListener('click', function (e) {
+            if (e.target === modalEl) {
+                close();
+            }
+        });
+
+        const versionsEl = modalEl.querySelector('.ds-ep-versions');
+        if (variants.length > 1) {
+            versionsEl.hidden = false;
+            variants.forEach(function (variant, idx) {
+                const vBtn = document.createElement('button');
+                vBtn.type = 'button';
+                vBtn.className = 'ds-ep-version-btn' + (idx === 0 ? ' active' : '') + (variant.isDub ? ' is-dub' : '');
+                vBtn.textContent = formatVersionLabel(variant);
+                vBtn.addEventListener('click', function () {
+                    if (currentVariant === variant) {
+                        return;
+                    }
+                    currentVariant = variant;
+                    versionsEl.querySelectorAll('.ds-ep-version-btn').forEach(function (b) {
+                        b.classList.remove('active');
+                    });
+                    vBtn.classList.add('active');
+                    loadSeasonsIntoModal(variant);
+                });
+                versionsEl.appendChild(vBtn);
+            });
+        }
+
+        document.body.appendChild(modalEl);
+        loadSeasonsIntoModal(currentVariant);
+    }
+
     ns.episodePicker = {
         close: close,
         openForSeries: openForSeries,
 
-        playItem: function (item) {
+        findSiblings: function (item, pool) {
+            if (!item || !Array.isArray(pool) || pool.length <= 1) {
+                return [];
+            }
+            const base = normalizeBaseTitle(item.title);
+            if (!base) {
+                return [];
+            }
+            return pool.filter(function (cand) {
+                if (!cand || cand === item) {
+                    return false;
+                }
+                if ((cand.isMovie === false) !== (item.isMovie === false)) {
+                    return false;
+                }
+                return normalizeBaseTitle(cand.title) === base;
+            });
+        },
+
+        playItem: function (item, alternatives) {
             if (!item) {
                 return;
             }
             if (item.isMovie === false || item.mediaType === 'tv') {
-                openForSeries(item);
+                openForSeries(item, alternatives);
             } else {
                 ns.player.openAndResolve({
                     site: item.site,
                     payload: item.payload,
                     title: item.title,
-                    year: item.year
+                    year: item.year,
+                    isAnime: item.isAnime === true,
+                    isDub: item.isDub === true,
+                    audioLabel: item.audioLabel || null
                 });
             }
         }

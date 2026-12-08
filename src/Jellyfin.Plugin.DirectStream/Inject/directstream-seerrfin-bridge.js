@@ -103,9 +103,11 @@
             }
 
             const matched = result.bestMatch;
+            const alternatives = Array.isArray(result.alternatives) ? result.alternatives : [];
+            const langSuffix = matched.audioLabel ? (' (' + matched.audioLabel + ')') : '';
             btn.disabled = false;
-            btn.title = 'Riproduci via ' + (matched.site || 'VibraVid');
-            btn.innerHTML = '<span class="material-icons" aria-hidden="true">play_arrow</span><span>Guarda in Streaming</span>';
+            btn.title = 'Riproduci via ' + (matched.site || 'VibraVid') + langSuffix;
+            btn.innerHTML = '<span class="material-icons" aria-hidden="true">play_arrow</span><span>Guarda in Streaming' + langSuffix + '</span>';
             btn.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -116,7 +118,7 @@
                         // Ignore close errors
                     }
                 }
-                ns.episodePicker.playItem(matched);
+                ns.episodePicker.playItem(matched, alternatives);
             });
         } catch (err) {
             if (err && err.name === 'AbortError') {

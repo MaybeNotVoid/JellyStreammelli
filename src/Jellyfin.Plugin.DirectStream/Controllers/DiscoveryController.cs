@@ -47,6 +47,7 @@ public sealed class DiscoveryController : ControllerBase
             EnableSearchStreamingRow = config.EnableSearchStreamingRow,
             EnableSidebarStreamingSection = config.EnableSidebarStreamingSection,
             EnableTvSeriesSupport = config.EnableTvSeriesSupport,
+            PreferAnimeSubIta = config.PreferAnimeSubIta,
             EnabledSites = config.GetEnabledSites()
         });
     }

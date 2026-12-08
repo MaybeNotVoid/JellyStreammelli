@@ -40,4 +40,23 @@ public sealed class MediaMatcherServiceTests
         Assert.False(result.Available);
         Assert.Null(result.BestMatch);
     }
+
+    [Fact]
+    public void Match_PrioritizesAnimeSubItaOverDubbedAndGeneralProviders()
+    {
+        var req = new MatchRequestDto { TmdbId = "73223", Title = "Black Clover", Year = "2017", MediaType = "tv" };
+        var candidates = new[]
+        {
+            new SearchResultItem { Id = "sc-1", Site = "streamingcommunity", Title = "Black Clover", Year = "2017", MediaType = "tv", TmdbId = "73223", IsAnime = false, IsDub = false },
+            new SearchResultItem { Id = "au-ita", Site = "animeunity", Title = "Black Clover (ITA)", Year = "2017", MediaType = "tv", IsAnime = true, IsDub = true, AudioLabel = "ITA" },
+            new SearchResultItem { Id = "au-sub", Site = "animeunity", Title = "Black Clover", Year = "2017", MediaType = "tv", IsAnime = true, IsDub = false, AudioLabel = "SUB ITA" }
+        };
+
+        var result = _matcher.Match(req, candidates, preferAnimeSubIta: true);
+
+        Assert.True(result.Available);
+        Assert.Equal("au-sub", result.BestMatch?.Id);
+        Assert.Contains(result.Alternatives, a => a.Id == "au-ita");
+        Assert.Contains(result.Alternatives, a => a.Id == "sc-1");
+    }
 }

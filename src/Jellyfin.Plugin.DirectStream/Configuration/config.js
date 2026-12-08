@@ -20,6 +20,7 @@ export default function (view) {
             view.querySelector('#dsEnableSidebarStreamingSection').checked = config.EnableSidebarStreamingSection !== false;
             view.querySelector('#dsEnableSearchStreamingRow').checked = config.EnableSearchStreamingRow !== false;
             view.querySelector('#dsEnableTvSeriesSupport').checked = config.EnableTvSeriesSupport !== false;
+            view.querySelector('#dsPreferAnimeSubIta').checked = config.PreferAnimeSubIta !== false;
             view.querySelector('#dsSearchTimeoutSeconds').value = config.SearchTimeoutSeconds || 12;
             view.querySelector('#dsResolveTimeoutSeconds').value = config.ResolveTimeoutSeconds || 35;
             view.querySelector('#dsMaxConcurrentSearches').value = config.MaxConcurrentSearches || 4;
@@ -45,6 +46,7 @@ export default function (view) {
             config.EnableSidebarStreamingSection = view.querySelector('#dsEnableSidebarStreamingSection').checked;
             config.EnableSearchStreamingRow = view.querySelector('#dsEnableSearchStreamingRow').checked;
             config.EnableTvSeriesSupport = view.querySelector('#dsEnableTvSeriesSupport').checked;
+            config.PreferAnimeSubIta = view.querySelector('#dsPreferAnimeSubIta').checked;
             config.SearchTimeoutSeconds = readNumber('#dsSearchTimeoutSeconds', 12);
             config.ResolveTimeoutSeconds = readNumber('#dsResolveTimeoutSeconds', 35);
             config.MaxConcurrentSearches = readNumber('#dsMaxConcurrentSearches', 4);

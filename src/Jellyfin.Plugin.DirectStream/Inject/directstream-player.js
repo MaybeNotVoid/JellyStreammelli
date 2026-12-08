@@ -13,6 +13,8 @@
     let currentStreamUrl = null;
     let currentMeta = null;
     let keepSessionAlive = false;
+    let preferSubItaAppliedAudio = false;
+    let preferSubItaAppliedSub = false;
     let activeAbort = null;
     let hideControlsTimer = null;
     let keydownHandler = null;
@@ -360,10 +362,53 @@
         document.body.appendChild(overlayEl);
     }
 
+    function isJapaneseTrack(tr) {
+        const hay = ((tr && tr.lang) || '') + ' ' + ((tr && tr.name) || '');
+        return /\b(ja|jpn|jap|japanese|giapponese|original)\b/i.test(hay);
+    }
+
+    function isItalianTrack(tr) {
+        const hay = ((tr && tr.lang) || '') + ' ' + ((tr && tr.name) || '');
+        return /\b(it|ita|italian|italiano)\b/i.test(hay);
+    }
+
+    function applyPreferredAnimeTracks(hls) {
+        if (!hls || (ns.config && ns.config.preferAnimeSubIta === false)) {
+            return;
+        }
+        if (currentMeta && currentMeta.isDub === true) {
+            return;
+        }
+
+        const audioTracks = hls.audioTracks || [];
+        const jaIdx = audioTracks.findIndex(isJapaneseTrack);
+        const shouldPreferSubIta = (currentMeta && currentMeta.isAnime === true) || jaIdx >= 0;
+        if (!shouldPreferSubIta) {
+            return;
+        }
+
+        if (!preferSubItaAppliedAudio && jaIdx >= 0) {
+            preferSubItaAppliedAudio = true;
+            if (hls.audioTrack !== jaIdx) {
+                hls.audioTrack = jaIdx;
+            }
+        }
+
+        const subTracks = hls.subtitleTracks || [];
+        const itSubIdx = subTracks.findIndex(isItalianTrack);
+        if (!preferSubItaAppliedSub && itSubIdx >= 0) {
+            preferSubItaAppliedSub = true;
+            hls.subtitleTrack = itSubIdx;
+            hls.subtitleDisplay = true;
+        }
+    }
+
     function wireTrackSelectors(hls) {
         if (!overlayEl || !hls) {
             return;
         }
+        applyPreferredAnimeTracks(hls);
+
         const qualitySel = overlayEl.querySelector('.ds-select-quality');
         const audioSel = overlayEl.querySelector('.ds-select-audio');
         const subSel = overlayEl.querySelector('.ds-select-sub');
@@ -507,8 +552,12 @@
                 currentStreamUrl = ns.api.buildUrl(resolved.playlistUrl);
                 currentMeta = {
                     title: resolved.title || title,
-                    posterUrl: resolved.posterUrl || null
+                    posterUrl: resolved.posterUrl || null,
+                    isAnime: options.isAnime === true,
+                    isDub: options.isDub === true
                 };
+                preferSubItaAppliedAudio = false;
+                preferSubItaAppliedSub = false;
                 keepSessionAlive = false;
                 attachStream(currentStreamUrl, resolved.kind || 'hls');
             } catch (err) {

@@ -22,6 +22,8 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public bool EnableTvSeriesSupport { get; set; } = true;
 
+    public bool PreferAnimeSubIta { get; set; } = true;
+
     public int SearchTimeoutSeconds { get; set; } = 15;
 
     public int ResolveTimeoutSeconds { get; set; } = 35;

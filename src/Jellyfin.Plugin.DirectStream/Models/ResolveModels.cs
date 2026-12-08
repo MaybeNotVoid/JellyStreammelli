@@ -129,6 +129,9 @@ public sealed class ClientConfigDto
     [JsonPropertyName("enableTvSeriesSupport")]
     public bool EnableTvSeriesSupport { get; set; }
 
+    [JsonPropertyName("preferAnimeSubIta")]
+    public bool PreferAnimeSubIta { get; set; }
+
     [JsonPropertyName("enabledSites")]
     public IReadOnlyList<string> EnabledSites { get; set; } = [];
 }

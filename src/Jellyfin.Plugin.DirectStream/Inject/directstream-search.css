@@ -78,12 +78,37 @@
     left: 8px;
     background: rgba(0, 164, 220, 0.92);
     color: #fff;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 600;
-    padding: 2px 7px;
+    padding: 2px 6px;
     border-radius: 4px;
     text-transform: uppercase;
     letter-spacing: 0.03em;
+    max-width: calc(100% - 76px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ds-card-audio-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    color: #fff;
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.03em;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.ds-card-audio-badge.sub-ita {
+    background: linear-gradient(135deg, #8e44ad, #b05ce6);
+}
+
+.ds-card-audio-badge.ita {
+    background: rgba(217, 119, 6, 0.94);
 }
 
 .ds-card-play-badge {

@@ -36,6 +36,15 @@ public sealed class SearchResultItem
     [JsonPropertyName("language")]
     public string? Language { get; set; }
 
+    [JsonPropertyName("isAnime")]
+    public bool IsAnime { get; set; }
+
+    [JsonPropertyName("isDub")]
+    public bool IsDub { get; set; }
+
+    [JsonPropertyName("audioLabel")]
+    public string? AudioLabel { get; set; }
+
     [JsonPropertyName("payload")]
     public JsonElement Payload { get; set; }
 }
