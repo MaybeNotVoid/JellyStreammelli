@@ -353,11 +353,57 @@
         });
     }
 
+    /**
+     * Hides the virtual DirectStreamChannel library entry from Jellyfin's top bar,
+     * overflow menu, and user sidebar while preserving TV casting, Dashboard plugin settings,
+     * and our dedicated "Streaming" (#/directstream) entry.
+     */
+    function hideVirtualChannelNavLinks() {
+        const selectors = [
+            'header.MuiAppBar-root a',
+            'header.MuiAppBar-root button',
+            '#user-view-overflow-menu a',
+            '#user-view-overflow-menu li',
+            '.MuiDrawer-paper a'
+        ].join(', ');
+
+        document.querySelectorAll(selectors).forEach(function (el) {
+            if (el.getAttribute('data-ds-nav') === 'true') {
+                return;
+            }
+            const href = (el.getAttribute('href') || '').toLowerCase();
+            if (href.indexOf('#/directstream') === 0
+                || href.indexOf('configurationpage') >= 0
+                || href.indexOf('dashboard') >= 0
+                || href.indexOf('plugins') >= 0) {
+                return;
+            }
+
+            const label = (el.textContent || '').trim();
+            if (label !== 'DirectStream') {
+                return;
+            }
+
+            // Do not hide inside admin dashboard drawer
+            if (el.closest && el.closest('#dashboardPage, .dashboardDocument')) {
+                return;
+            }
+
+            const drawerLi = el.closest ? el.closest('.MuiDrawer-paper li, #user-view-overflow-menu li') : null;
+            const target = drawerLi || el;
+            if (target.style.display !== 'none') {
+                target.style.setProperty('display', 'none', 'important');
+                target.setAttribute('data-ds-hidden-channel', 'true');
+            }
+        });
+    }
+
     function ensureNavLinks() {
         if (!enabled) {
             return;
         }
 
+        hideVirtualChannelNavLinks();
         upgradeExistingNavIcons();
 
         const drawerLists = document.querySelectorAll('.MuiDrawer-paper ul.MuiList-root');
