@@ -18,6 +18,7 @@ public sealed class AssetsController : ControllerBase
             ["hls.min.js"] = ("Inject.vendor.hls.min.js", "application/javascript; charset=utf-8"),
             ["directstream-api.js"] = ("Inject.directstream-api.js", "application/javascript; charset=utf-8"),
             ["directstream-player.js"] = ("Inject.directstream-player.js", "application/javascript; charset=utf-8"),
+            ["directstream-player-controls.js"] = ("Inject.directstream-player-controls.js", "application/javascript; charset=utf-8"),
             ["directstream-player.css"] = ("Inject.directstream-player.css", "text/css; charset=utf-8"),
             ["directstream-cast.js"] = ("Inject.directstream-cast.js", "application/javascript; charset=utf-8"),
             ["directstream-cast.css"] = ("Inject.directstream-cast.css", "text/css; charset=utf-8"),

@@ -8,6 +8,7 @@
 
     let overlayEl = null;
     let videoEl = null;
+    let controlsApi = null;
     let hlsInstance = null;
     let currentSessionId = null;
     let currentStreamUrl = null;
@@ -95,6 +96,9 @@
         btn.innerHTML = active
             ? '<span class="material-icons" aria-hidden="true">fullscreen_exit</span><span>Esci</span>'
             : '<span class="material-icons" aria-hidden="true">fullscreen</span><span>Schermo intero</span>';
+        if (controlsApi && typeof controlsApi.syncFullscreenIcon === 'function') {
+            controlsApi.syncFullscreenIcon(active);
+        }
     }
 
     async function toggleFullscreen() {
@@ -193,6 +197,13 @@
             }
         } catch (_) {}
 
+        if (controlsApi) {
+            try {
+                controlsApi.destroy();
+            } catch (_) {}
+            controlsApi = null;
+        }
+
         if (hlsInstance) {
             try {
                 hlsInstance.destroy();
@@ -277,7 +288,7 @@
                 '</div>' +
             '</div>' +
             '<div class="ds-player-stage">' +
-                '<video class="ds-player-video" controls playsinline autoplay></video>' +
+                '<video class="ds-player-video" playsinline autoplay></video>' +
                 '<div class="ds-player-status">' +
                     '<div class="ds-player-spinner"></div>' +
                     '<div class="ds-player-status-msg">Risoluzione stream in corso...</div>' +
@@ -306,9 +317,27 @@
             });
         });
 
-        // Show topbar on interaction and auto-hide cleanly during playback
+        // Mount custom controls bar (seek bar, play/pause, -10s/+10s, volume, speed, fullscreen)
+        if (ns.playerControls && typeof ns.playerControls.mount === 'function') {
+            controlsApi = ns.playerControls.mount(overlayEl, videoEl, {
+                onToggleFullscreen: toggleFullscreen,
+                onActivity: scheduleHideControls,
+                onToggleControls: function () {
+                    if (!overlayEl) {
+                        return;
+                    }
+                    if (overlayEl.classList.contains('ds-controls-hidden')) {
+                        scheduleHideControls();
+                    } else if (videoEl && !videoEl.paused) {
+                        clearTimeout(hideControlsTimer);
+                        overlayEl.classList.add('ds-controls-hidden');
+                    }
+                }
+            });
+        }
+
+        // Show topbar & bottom controls on interaction and auto-hide cleanly during playback
         overlayEl.addEventListener('mousemove', scheduleHideControls);
-        overlayEl.addEventListener('touchstart', scheduleHideControls, { passive: true });
         videoEl.addEventListener('play', scheduleHideControls);
         videoEl.addEventListener('pause', function () {
             clearTimeout(hideControlsTimer);

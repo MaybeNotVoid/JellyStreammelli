@@ -39,6 +39,7 @@ public static class IndexHtmlPatcher
             $"<script defer src=\"../DirectStream/assets/hls.min.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-api.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-cast.js?{cacheQuery}\"></script>"
+            + $"<script defer src=\"../DirectStream/assets/directstream-player-controls.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-player.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-episode-picker.js?{cacheQuery}\"></script>"
             + $"<script defer src=\"../DirectStream/assets/directstream-hub.js?{cacheQuery}\"></script>"
